@@ -3,7 +3,7 @@ export function normalizeClock(value){
  if(!value||typeof value!=='object')throw new Error('Неверные настройки');
  const allowed=(key,values)=>{if(!values.includes(value[key]))throw new Error('Неверное поле '+key);return value[key]};
  if(typeof value.message!=='string'||value.message.length>160)throw new Error('Надпись до 160 символов');
- return {mode:allowed('mode',['photos','clock']),message:value.message.replace(/[\\x00-\\x1f\\x7f]/g,' ').trim(),motion:allowed('motion',['static','scroll']),theme:allowed('theme',['warm','dark','classic']),dial:allowed('dial',['ivory','warm','dark'])};
+ return {mode:allowed('mode',['photos','clock']),message:value.message.replace(/[\x00-\x1f\x7f]/g,' ').trim(),motion:allowed('motion',['static','scroll']),theme:allowed('theme',['warm','dark','classic']),dial:allowed('dial',['ivory','warm','dark'])};
 }
 export function attachClock({app,db,adminAuth,screenAuth,requireAction,asyncRoute,multer,sharp,fs,path,ROOT}){
  db.exec("CREATE TABLE IF NOT EXISTS clock_profile (id INTEGER PRIMARY KEY CHECK(id=1), settings_json TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 0, background BLOB, dial_image BLOB, background_rev INTEGER NOT NULL DEFAULT 0, dial_rev INTEGER NOT NULL DEFAULT 0)");

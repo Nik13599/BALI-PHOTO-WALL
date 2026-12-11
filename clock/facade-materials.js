@@ -47,6 +47,8 @@ function sphere(x,y,z,r,m){return mesh(new T.SphereGeometry(r,12,8),m,x,y,z)}
 function frame(x,y,w,h,z){slab(x,y,w,h,z,8,bronze,3,3);slab(x+8,y+8,w-16,h-16,z+10,2,iron,2,2);slab(x+13,y+13,w-26,h-26,z+12,1,plate,2,1.5);
 for(let xx of [x+8,x+w-8])for(let yy of [y+8,y+h-8]){let o=disc(xx,yy,3.8,2,z+15,brass)}}
 function cornice(y,h){slab(4,y,920,h,15,14,concrete,2,3);slab(4,y+2,920,4,32,3,bronze,1,1);slab(4,y+h-5,920,4,31,2,brass,1,1)}
+// Extend the concrete behind the fixed-proportion facade to every screen edge.
+const edgeBacking=new T.Mesh(new T.PlaneGeometry(1,1),concreteDark);edgeBacking.position.set(0,0,-80);edgeBacking.receiveShadow=true;scene.add(edgeBacking);
 // Broad cast architectural concrete, visible through the metal ornamentation.
 slab(-110,0,1148,1648,-28,30,concreteDark,2,2);
 for(let [x,y,w,h] of [[79,20,770,185],[79,220,770,660],[79,899,770,112],[79,1026,770,345],[79,1388,770,231]])slab(x,y,w,h,4,11,concrete,5,4);
@@ -116,7 +118,7 @@ for(let i=0;i<Math.floor(length/36);i++){let x=cx+(rnd()-.5)*length,y=cy+(rnd()-
 for(let i=0;i<length/20;i++){let x=cx-length*.48+i*19,y=cy+4*Math.sin(i*1.7)+(rnd()-.5)*7;let o=sphere(x,y,63,2.1,lampMat);o.castShadow=false;lights.push(o)}}
 for(let y of [10,884,1377]){spray(145,y,200);spray(783,y,200)}for(let i=0;i<leafLists.length;i++){let a=new T.InstancedMesh(leafGeo,leafMaterials[i],leafLists[i].length);leafLists[i].forEach((m,j)=>a.setMatrixAt(j,m));a.castShadow=true;a.receiveShadow=true;scene.add(a)}
 const canvasEl=renderer.domElement;canvasEl.id='materialScene';canvasEl.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none';stage.insertBefore(canvasEl,stage.querySelector('svg'));
-function size(){let r=stage.getBoundingClientRect();const aspect=r.width/Math.max(1,r.height),half=Math.max(464,824*aspect),vhalf=half/aspect;camera.left=-half;camera.right=half;camera.top=vhalf;camera.bottom=-vhalf;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2.5,2160/Math.max(1,r.width),3840/Math.max(1,r.height)));renderer.setSize(r.width,r.height,false);renderer.shadowMap.needsUpdate=true}
+function size(){let r=stage.getBoundingClientRect();const aspect=r.width/Math.max(1,r.height),half=Math.max(464,824*aspect),vhalf=half/aspect;camera.left=-half;camera.right=half;camera.top=vhalf;camera.bottom=-vhalf;camera.updateProjectionMatrix();edgeBacking.scale.set(half*2,vhalf*2,1);const uv=edgeBacking.geometry.attributes.uv;uv.setXY(0,0,vhalf/210);uv.setXY(1,half/210,vhalf/210);uv.setXY(2,0,0);uv.setXY(3,half/210,0);uv.needsUpdate=true;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2.5,2160/Math.max(1,r.width),3840/Math.max(1,r.height)));renderer.setSize(r.width,r.height,false);renderer.shadowMap.needsUpdate=true}
 new ResizeObserver(size).observe(stage);size();
 let last=0,lastShadow=0,running=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;function loop(now){if(!running)return;if(now-last>=50){if(now-lastShadow>1000){renderer.shadowMap.needsUpdate=true;lastShadow=now;}last=now;for(let [i,id] of ['hour','minute','second'].entries()){let t=document.getElementById(id).getAttribute('transform')||'rotate(0)';let a=parseFloat(t.slice(7));hands[i].rotation.z=-a*Math.PI/180}lampMat.emissiveIntensity=2.3+.38*Math.sin(now*.0018);renderer.render(scene,camera)}requestAnimationFrame(loop)}
 renderer.render(scene,camera);stage.classList.add('material3d');stage.dataset.materialScene='ready';size();requestAnimationFrame(loop);
