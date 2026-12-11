@@ -143,7 +143,7 @@ if(page==='admin') {
   <div class="admin-identity"><div class="eyebrow">PHOTO WALL · GENERAL CONTROL</div><h1>ОБЩАЯ ФОТОСТЕНА</h1><span class="muted" id="activeEvent"></span></div>
   <div class="admin-links"><a class="button secondary" href="/live/${adminArea}" target="_blank" rel="noopener">◩ ТРАНСЛЯЦИЯ</a><a class="button secondary" href="https://app.baliminsk.by/telegram-admin.html#tcPhoto" target="_blank" rel="noopener noreferrer">📲 КНОПКА В TELEGRAM</a><a class="button secondary" href="/control/${adminArea}" target="_blank" rel="noopener">⚙ НАСТРОЙКА ЭКРАНА</a><button type="button" class="button secondary" id="logoutBtn">ВЫЙТИ</button></div>
 </div>
-<nav class="admin-area-links" aria-label="Рабочие зоны PHOTO WALL"><a href="/admin/general" class="admin-area-link ${adminArea==='general'?'selected':''}">◩ ОБЩИЕ ФОТО</a></nav>
+<nav class="admin-area-links" aria-label="Рабочие зоны PHOTO WALL"><a href="/admin/general" class="admin-area-link ${adminArea==='general'?'selected':''}">◩ ОБЩИЕ ФОТО</a><a href="/admin/clock" class="admin-area-link">◷ ЧАСЫ</a></nav><section class="panel" id="clockModePanel"><div class="eyebrow">РЕЖИМ LED-ЭКРАНА</div><div class="admin-quick-actions"><button type="button" class="button secondary" data-clock-mode="photos">ФОТОГРАФИИ</button><button type="button" class="button secondary" data-clock-mode="clock">ЧАСЫ</button><a class="button secondary" href="/admin/clock">НАСТРОЙКИ ЧАСОВ</a></div><p id="clockModeStatus" class="muted" role="status">Загрузка режима…</p></section>
 <div class="admin-quick-actions" aria-label="Управление PHOTO WALL">
   <button class="button primary" type="button" data-open-panel="eventPanel" data-focus-input="newEvent">＋ СОЗДАТЬ НОВЫЙ ЭФИР</button>
   <button class="button secondary" type="button" data-open-panel="bulkPanel">＋ ЗАГРУЗИТЬ ФОТО</button>
@@ -888,3 +888,14 @@ if(page==='screen'){
     $('#wallSettingsToggle').hidden=true;
   }
 }
+
+;(()=>{if(page==='admin'){
+ let busy=false;
+ function paint(c){for(const b of document.querySelectorAll('[data-clock-mode]')){const active=b.dataset.clockMode===c.mode;b.classList.toggle('primary',active);b.classList.toggle('secondary',!active);b.setAttribute('aria-pressed',String(active))}const status=$('#clockModeStatus');if(status)status.textContent=c.mode==='clock'?'На экране: часы':'На экране: фотографии'}
+ async function poll(){if(busy||!$('#clockModePanel'))return;try{paint(await api('/api/admin/clock'))}catch{}}
+ document.addEventListener('click',async e=>{const b=e.target.closest('[data-clock-mode]');if(!b||busy)return;busy=true;try{paint(await action('/api/admin/clock/mode',{mode:b.dataset.clockMode}))}catch(err){const status=$('#clockModeStatus');if(status)status.textContent=err.message}finally{busy=false}});setInterval(poll,2500);poll();
+ }else if(page==='screen'&&!location.pathname.startsWith('/control/')){
+ let frame=null,busy=false;
+ async function check(){if(busy)return;busy=true;try{const c=await api('/api/screen/clock');if(c.mode==='clock'&&!frame){frame=document.createElement('iframe');frame.title='BALI BIG BEN';frame.src='/clock/display';frame.allow='fullscreen';Object.assign(frame.style,{position:'fixed',inset:'0',width:'100%',height:'100%',border:'0',zIndex:'2147483000',background:'#0a0d08'});document.body.append(frame)}else if(c.mode!=='clock'&&frame){frame.remove();frame=null}}catch(err){if(err.code===401&&frame){frame.remove();frame=null}}finally{busy=false}}
+ check();setInterval(check,3000);
+ }} )();
