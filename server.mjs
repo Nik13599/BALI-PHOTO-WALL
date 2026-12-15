@@ -1,3 +1,4 @@
+import {attachTree} from './tree.mjs';
 import express from 'express';
 import {attachClock} from './clock-control.mjs';
 import {testContestSession,chooseContestEvent} from './contest-test.mjs';
@@ -628,6 +629,7 @@ app.use(express.json({ limit: '32kb' }));
 app.use('/api', (_req,res,next) => { res.set('Cache-Control','no-store'); next(); });
 app.use(express.static(path.join(ROOT, 'public'), { index: false, dotfiles: 'deny', maxAge: '15m' }));
 attachClock({app,db,adminAuth,screenAuth,requireAction,asyncRoute,multer,sharp,fs,path,ROOT});
+attachTree({app,db,adminAuth,screenAuth,requireAction,asyncRoute,guestIdentity,ROOT,PUBLIC_URL});
 
 // Browsers on the venue's network occasionally receive the HTML but not its
 // static CSS/JS/logo (plain unstyled white screens). The served HTML is now
