@@ -127,7 +127,6 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
   const ambient=g.createRadialGradient(50,H*.5,1,50,H*.5,70);ambient.addColorStop(0,'#132b1c');ambient.addColorStop(.6,'#08120c');ambient.addColorStop(1,'#030504');g.fillStyle=ambient;g.fillRect(0,0,W,H);
   for(const f of snow){g.fillStyle='#fff2d6';g.globalAlpha=.22+.3*Math.sin(f.phase+time*.0009)**2;g.fillRect(f.x+Math.sin(time*.0003+f.phase)*.7,(f.y+time*.001*f.s)%H,f.d,f.d);}
   g.globalAlpha=1;
-  const trunk=g.createLinearGradient(46,0,54,0);trunk.addColorStop(0,'#2a1b10');trunk.addColorStop(.45,'#765031');trunk.addColorStop(1,'#2b1d11');g.fillStyle=trunk;g.fillRect(46.5,H*.77,7,H*.082);
   if(gpu?.available){try{gpu.render(angle,time);}catch(e){console.warn('Wish tree GPU runtime fallback',e);gpu.destroy();gpu=null;gpuCanvas.hidden=true;}}
   else {
   const scene=particles.map(o=>({o,p:wishTreeProject(o,angle)})).sort((a,b)=>a.p.z-b.p.z);

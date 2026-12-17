@@ -31,3 +31,8 @@
 .rotating-ball .guest-name span{display:block;white-space:pre;text-align:center;line-height:inherit;overflow:visible;text-overflow:clip}
 .rotating-ball.name-two img,.rotating-ball.name-two video{top:9%;left:18%;width:64%;height:64%}
 .rotating-ball.name-two .playmark{bottom:29%}
+
+/* Minimal screen: one stationary invitation next to the QR, no counter. */
+#stage footer#qrCta{left:auto;right:5%;bottom:2.6%;display:flex;align-items:center;justify-content:flex-end;gap:2cqw;max-width:90%;z-index:3}
+#qrCta .qr-text{font-size:2cqw;line-height:1.28;font-weight:600;letter-spacing:.015em;text-align:right;color:#fff4db;text-shadow:0 1px 4px #000;white-space:nowrap}
+#qrCta #qr{display:block;width:14cqw;height:14cqw;object-fit:contain;flex:0 0 14cqw;background:#fff;border:2px solid #fff;border-radius:.6cqw}

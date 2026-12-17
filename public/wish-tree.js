@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const role=location.pathname==='/screen/wish-tree'?'screen':location.pathname==='/admin/wish-tree'?'admin':'guest';
 const api=role==='guest'?'/api/wish-tree/state':'/api/'+role+'/wish-tree';
 const slots=wishTreeSlots();
-let state={},timer,busy=false,focusKey='',page=-1,revision='',selected=null,previewURL='',refreshing=false;
+let state={},timer,busy=false,page=-1,revision='',selected=null,previewURL='',refreshing=false;
 function error(e){$('error').textContent=e.message;}
 async function req(url,data){
  const form=data instanceof FormData;
@@ -28,8 +28,7 @@ function stopClip(){if(!playing)return;const {video,img}=playing;video.pause();v
 function renderScreen(s){
  $('screen').hidden=false;$('interface').hidden=true;
  if(!$('qr').getAttribute('src'))$('qr').src='/api/screen/wish-tree/qr';
- $('qr').hidden=!s.enabled;
- $('count').textContent=s.enabled?s.items.length+' поздравлений':'Приём поздравлений закрыт';
+ $('qrCta').hidden=!s.enabled;
  if(!scene){scene=createWishTreeScene($('pine'),$('ornaments'),slots);page=-1;}
  const pages=Math.max(1,Math.ceil(s.items.length/slots.length));let p=page<0?0:Math.min(page,pages-1);if(page<0||p!==page)pageStarted=performance.now();else if(pages>1&&performance.now()-pageStarted>=75000){p=(p+1)%pages;pageStarted=performance.now();}
  if(page!==p||revision!==s.revision){
@@ -39,10 +38,8 @@ function renderScreen(s){
   items.forEach(item=>{let b=balls.get(item.id);if(!b){b=makeBall(item);b.classList.add('rotating-ball');balls.set(item.id,b);$('ornaments').append(b);}});
   scene.update(items.map(item=>balls.get(item.id)));
  }
- const f=s.focus&&s.items.find(x=>x.id===s.focus.id),key=f?String(f.id):'';
- if(focusKey!==key){focusKey=key;$('featured').replaceChildren();$('spotlight').hidden=!f;if(f){stopClip();$('featured').append(makeBall(f,true));$('featuredName').textContent=f.name;$('featuredWish').textContent=f.wish;}}
  // Play one video within its glass ornament at a time; all other balls use posters.
- if(!f){const clips=s.items.slice(p*slots.length,(p+1)*slots.length).filter(x=>x.clip);
+ {const clips=s.items.slice(p*slots.length,(p+1)*slots.length).filter(x=>x.clip);
   const item=clips[Math.floor(Date.now()/16000)%clips.length];
   if(item&&playing?.id!==item.id){stopClip();const b=balls.get(item.id);if(b){const img=b.querySelector('img'),v=document.createElement('video');v.src='/api/screen/wish-tree/video/'+item.id;v.muted=true;v.loop=true;v.playsInline=true;v.autoplay=true;b.append(v);playing={id:item.id,video:v,img};v.play().then(()=>{if(playing?.video===v&&img)img.hidden=true}).catch(()=>{if(playing?.video===v)stopClip()});}}
  }
@@ -56,7 +53,7 @@ function renderAdmin(s){
   if(p.clip){const v=document.createElement('video');v.src='/api/admin/wish-tree/video/'+p.id;v.controls=true;v.playsInline=true;v.preload='none';row.append(v);}
   else if(p.pic){const img=new Image();img.src='/api/admin/wish-tree/photo/'+p.id;img.alt='Фото гостя';img.loading='lazy';row.append(img);}
   const span=document.createElement('span');span.textContent=p.name+' · '+(p.status==='ok'?'На ёлке':'На проверке')+' '+p.wish;row.append(span);
-  for(const [action,label] of p.status==='ok'?[['focus','Крупный план'],['reject','Убрать']]:[['approve','Одобрить'],['reject','Отклонить']]){const b=document.createElement('button');b.dataset.action=action;b.dataset.id=p.id;b.textContent=label;row.append(b);}
+  for(const [action,label] of p.status==='ok'?[['reject','Убрать']]:[['approve','Одобрить'],['reject','Отклонить']]){const b=document.createElement('button');b.dataset.action=action;b.dataset.id=p.id;b.textContent=label;row.append(b);}
   $('queue').append(row);
  }
 }
