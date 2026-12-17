@@ -7,7 +7,8 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
  let seed=8916;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const particles=[],snow=[];
- let angle=.2,last=0,frame=0,items=[],w=0,h=0,drag=null,stopped=false;
+ const ROTATION_MS=75000;
+ let angle=.2,last=0,frame=0,items=[],w=0,h=0,stopped=false;
  function point(t,a,r,d,kind,sprite,phase){return {x:r*Math.cos(a),z:r*Math.sin(a),y:H*(.155+.65*t),d,kind,sprite,phase};}
  for(let i=0;i<990;i++){
   const t=Math.pow(rand(),.66),a=rand()*T,r=(2+33*t)*(.49+.52*rand()),v=rand();
@@ -56,18 +57,54 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
   const accepted=[];
   for(const entry of sorted){
    const {ball,p}=entry;
-   const overlap=accepted.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<(q.d+p.d)*.57);
-   const visibility=p.visibility>.05&&!overlap?p.visibility:0;
-   if(visibility>.05)accepted.push(p);
+   let gap=1;
+   for(const q of accepted){
+    const ratio=Math.hypot(q.x-p.x,q.y-p.y)/((q.d+p.d)*.5);
+    gap=Math.min(gap,Math.max(0,Math.min(1,(ratio-1.10)/.32)));
+   }
+   const visibility=p.visibility*gap;
+   if(visibility>.01)accepted.push(p);
    ball.style.left=p.x+'%';ball.style.top=p.y/H*100+'%';ball.style.width=p.d+'%';
    ball.style.zIndex=String(100+Math.round(p.z));ball.style.opacity=String(visibility);
-   ball.style.visibility=visibility>.05?'visible':'hidden';
+   ball.style.visibility='visible';
+  }
+ }
+ // A double-sided, faceted five-point star in world coordinates.
+ const starY=H*.103,starR=8.2,starDepth=2.2;
+ const starRing=Array.from({length:10},(_,i)=>{
+  const a=-Math.PI/2+i*Math.PI/5,r=starR*(i%2?.46:1);
+  return {x:r*Math.cos(a),y:starY+r*Math.sin(a),z:0,d:0};
+ });
+ const starFaces=[];
+ for(const side of [-1,1])for(let i=0;i<10;i++){
+  const a=starRing[i],b=starRing[(i+1)%10],c={x:0,y:starY,z:side*starDepth,d:0};
+  starFaces.push(side===1?[c,a,b]:[c,b,a]);
+ }
+ function drawStar(){
+  const cx=50,cy=starY,glow=g.createRadialGradient(cx,cy,1,cx,cy,17);
+  glow.addColorStop(0,'#ffec9c76');glow.addColorStop(.38,'#ffbe3650');glow.addColorStop(1,'#ffb83500');
+  g.fillStyle=glow;g.fillRect(cx-17,cy-17,34,34);
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const faces=starFaces.map(f=>{
+   const p=f.map(v=>wishTreeProject(v,angle));
+   const u={x:f[1].x-f[0].x,y:f[1].y-f[0].y,z:f[1].z-f[0].z};
+   const v={x:f[2].x-f[0].x,y:f[2].y-f[0].y,z:f[2].z-f[0].z};
+   const nx=u.y*v.z-u.z*v.y,ny=u.z*v.x-u.x*v.z,nz=u.x*v.y-u.y*v.x;
+   const n=Math.hypot(nx,ny,nz)||1;
+   const rx=nx*c-nz*s,rz=nx*s+nz*c;
+   const light=Math.max(0,(-.35*rx-.55*ny+.75*rz)/n);
+   return {p,z:p.reduce((sum,q)=>sum+q.z,0)/3,light};
+  }).sort((a,b)=>a.z-b.z);
+  for(const f of faces){
+   const l=72+25*f.light;
+   g.fillStyle='hsl(43 100% '+l+'%)';g.strokeStyle='hsl(44 96% '+Math.min(98,l+5)+'%)';g.lineWidth=.055;
+   g.beginPath();g.moveTo(f.p[0].x,f.p[0].y);g.lineTo(f.p[1].x,f.p[1].y);g.lineTo(f.p[2].x,f.p[2].y);g.closePath();g.fill();g.stroke();
   }
  }
  function render(time){
   frame=requestAnimationFrame(render);
   if(stopped||!w||!h||document.hidden){last=time;return;}
-  if(last&&drag===null)angle=(angle+Math.min(40,time-last)*T/29000)%T;last=time;
+  if(last)angle=(angle+Math.max(0,Math.min(100,time-last))*T/ROTATION_MS)%T;last=time;
   g.setTransform(w/W,0,0,h/H,0,0);
   g.fillStyle='#030504';g.fillRect(0,0,W,H);
   const ambient=g.createRadialGradient(50,H*.5,1,50,H*.5,70);ambient.addColorStop(0,'#132b1c');ambient.addColorStop(.6,'#08120c');ambient.addColorStop(1,'#030504');g.fillStyle=ambient;g.fillRect(0,0,W,H);
@@ -79,15 +116,13 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
    let d=p.d;
    if(o.kind==='light'){d*=6;g.globalAlpha=.5+.5*Math.sin(time*.003+o.phase)**2;}
    else g.globalAlpha=.94;
-   const sp=sprites[o.kind],idx=sp.length===1?0:(o.sprite+Math.floor(angle*16/T))%16;
+   // Fixed facet textures remove simultaneous abrupt sprite changes.
+   const sp=sprites[o.kind],idx=sp.length===1?0:o.sprite;
    g.drawImage(sp[idx],p.x-d/2,p.y-d/2,d,d);
   }
-  g.globalAlpha=1;visibleBalls();
+  g.globalAlpha=1;drawStar();visibleBalls();
  }
- function pointerDown(e){drag=e.clientX;canvas.setPointerCapture?.(e.pointerId);}
- canvas.addEventListener('pointerdown',pointerDown);
- canvas.addEventListener('pointermove',e=>{if(drag!==null){angle=(angle+(e.clientX-drag)*.012+T)%T;drag=e.clientX;}});
- canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
+ // LED display rotates in a single direction; pointer gestures cannot reverse it.
  window.addEventListener('resize',resize);
  resize();frame=requestAnimationFrame(render);
  return {resize,update(list){items=list.map((ball,i)=>({ball,slot:slots[i]}));},pause(v){stopped=v;},destroy(){cancelAnimationFrame(frame);window.removeEventListener('resize',resize);}};

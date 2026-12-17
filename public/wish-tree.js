@@ -31,7 +31,7 @@ function renderScreen(s){
  $('qr').hidden=!s.enabled;
  $('count').textContent=s.enabled?s.items.length+' поздравлений':'Приём поздравлений закрыт';
  if(!scene){scene=createWishTreeScene($('pine'),$('ornaments'),slots);page=-1;}
- const pages=Math.max(1,Math.ceil(s.items.length/slots.length)),p=Math.floor(Date.now()/36000)%pages;
+ const pages=Math.max(1,Math.ceil(s.items.length/slots.length)),p=Math.floor(Date.now()/90000)%pages;
  if(page!==p||revision!==s.revision){
   stopClip();page=p;revision=s.revision;
   const items=s.items.slice(p*slots.length,(p+1)*slots.length),wanted=new Set(items.map(x=>x.id));
