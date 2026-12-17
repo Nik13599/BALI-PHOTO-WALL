@@ -10,10 +10,10 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
  const ROTATION_MS=75000;
  let angle=.2,last=0,frame=0,items=[],w=0,h=0,cssW=0,cssH=0,stopped=false;
  function point(t,a,r,d,kind,sprite,phase){return {x:r*Math.cos(a),z:r*Math.sin(a),y:H*(.155+.65*t),d,kind,sprite,phase};}
- for(let i=0;i<475;i++){
-  const t=Math.pow(rand(),.66),a=rand()*T,r=(2+33*t)*(.72+.29*rand()),v=rand();
-  const kind=v<.65?'green':v<.86?'gold':'red';
-  const d=(kind==='green'?3.25:kind==='red'?2.35:2.65)*(.52+rand()*.88)*(.70+.55*t);
+ for(let i=0;i<550;i++){
+  const t=Math.pow(rand(),.66),a=rand()*T,r=(2+33*t)*(i<475?(.72+.29*rand()):(.19+.48*rand())),v=rand();
+  const kind=i>=475?(v<.75?'green':'red'):(v<.65?'green':v<.86?'gold':'red');
+  const d=(kind==='green'?3.25:kind==='red'?2.35:2.65)*(.52+rand()*.88)*(.70+.55*t)*(i>=475?.88:1);
   particles.push(point(t,a,r,d,kind,Math.floor(rand()*16),rand()*T));
  }
  for(let i=0;i<470;i++){
@@ -101,9 +101,9 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
   const a=starRing[i],b=starRing[(i+1)%10],c={x:0,y:starY,z:side*starDepth,d:0};
   starFaces.push(side===1?[c,a,b]:[c,b,a]);
  }
- function drawStarGlow(){const glow=g.createRadialGradient(50,starY,1,50,starY,15);glow.addColorStop(0,'#ffec9c65');glow.addColorStop(.4,'#ffb52e28');glow.addColorStop(1,'#ffb83500');g.fillStyle=glow;g.fillRect(35,starY-15,30,30);}
+ function drawStarGlow(){const glow=g.createRadialGradient(50,starY,0,50,starY,19);glow.addColorStop(0,'#fff2bda6');glow.addColorStop(.22,'#ffdb7775');glow.addColorStop(.48,'#ffb52e30');glow.addColorStop(1,'#ffb83500');g.fillStyle=glow;g.fillRect(31,starY-19,38,38);}
  const starLogo=document.getElementById('starLogo');
- function positionStarLogo(){if(!starLogo)return;const facing=Math.cos(angle),side=facing>=0?1:-1;const p=wishTreeProject({x:0,y:starY,z:side*3.16,d:0},angle);starLogo.style.transform='translate(-50%,-50%) scale('+Math.abs(facing)*p.k+','+p.k+')';starLogo.style.left=p.x+'%';starLogo.style.top=p.y/H*100+'%';starLogo.style.opacity=String(Math.min(1,Math.abs(facing)*7));}
+ function positionStarLogo(){if(!starLogo)return;const facing=Math.abs(Math.cos(angle));const scale=.62+.38*facing;starLogo.style.transform='translate(-50%,-50%) scale('+scale+',1)';starLogo.style.left='50%';starLogo.style.top=starY/H*100+'%';starLogo.style.opacity='1';starLogo.style.setProperty('--star-brightness',String(.88+.12*Math.sin(angle*5)**2));}
  function drawStar(){
   const cx=50,cy=starY,glow=g.createRadialGradient(cx,cy,1,cx,cy,17);
   glow.addColorStop(0,'#ffec9c76');glow.addColorStop(.38,'#ffbe3650');glow.addColorStop(1,'#ffb83500');
@@ -120,7 +120,7 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
    return {p,z:p.reduce((sum,q)=>sum+q.z,0)/3,light};
   }).sort((a,b)=>a.z-b.z);
   for(const f of faces){
-   const l=37+60*f.light;
+   const l=45+52*f.light;
    const grad=g.createLinearGradient(f.p[0].x,f.p[0].y,f.p[1].x,f.p[1].y);
    grad.addColorStop(0,'hsl(42 100% '+Math.min(97,l+25)+'%)');grad.addColorStop(.52,'hsl(38 100% '+l+'%)');grad.addColorStop(1,'hsl(48 100% '+Math.min(98,l+12)+'%)');
    g.fillStyle=grad;g.strokeStyle='hsl(46 100% '+Math.min(98,l+27)+'%)';g.lineWidth=.085;
@@ -145,7 +145,7 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
    else g.globalAlpha=.94;
    // Fixed facet textures remove simultaneous abrupt sprite changes.
    const sp=sprites[o.kind],idx=sp.length===1?0:o.sprite;
-   if(sp.length>1){const next=(idx+1)%sp.length,mix=(1+Math.sin(angle+o.phase))*.5;g.globalAlpha=.94*(1-mix);g.drawImage(sp[idx],p.x-d/2,p.y-d/2,d,d);g.globalAlpha=.94*mix;g.drawImage(sp[next],p.x-d/2,p.y-d/2,d,d);}else g.drawImage(sp[idx],p.x-d/2,p.y-d/2,d,d);
+   if(o.kind==='green'||o.kind==='red'){const spin=o.phase+angle*(2+o.sprite%3),u=((spin%T+T)%T)*sp.length/T,j=Math.floor(u),blend=u-j;g.save();g.translate(p.x,p.y);g.rotate(spin+angle);g.scale(.72+.28*Math.abs(Math.cos(spin)),1);g.globalAlpha=1-blend;g.drawImage(sp[j],-d/2,-d/2,d,d);g.globalAlpha=blend;g.drawImage(sp[(j+1)%sp.length],-d/2,-d/2,d,d);g.restore();}else g.drawImage(sp[idx],p.x-d/2,p.y-d/2,d,d);
   }
   }
   g.globalAlpha=1;if(!gpu?.available)drawStar();else drawStarGlow();positionStarLogo();visibleBalls();
