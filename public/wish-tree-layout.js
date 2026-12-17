@@ -25,7 +25,7 @@
  }
  function project(p,angle){
   const c=Math.cos(angle),s=Math.sin(angle),x=p.x*c-p.z*s,z=p.x*s+p.z*c,k=210/(210-z);
-  return {x:50+x*k,y:H*.48+(p.y-H*.48)*k,z,k,d:p.d,visibility:1};
+  return {x:50+x*k,y:H*.48+(p.y-H*.48)*k,z,k,d:p.hero===undefined?p.d*k:p.d,visibility:1};
  }
  // Fit at the unprojected stage width, then move the whole ornament as one
  // composited object. Splits prefer word boundaries but never discard characters.
