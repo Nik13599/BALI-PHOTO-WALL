@@ -57,6 +57,7 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
   const ratio=Math.min(devicePixelRatio||1,(gpu?.available?1900:1200)/r.width,(gpu?.available?2900:1832)/r.height);
   w=canvas.width=Math.max(1,Math.round(r.width*ratio));h=canvas.height=Math.max(1,Math.round(r.height*ratio));
   if(gpu){gpuCanvas.width=w;gpuCanvas.height=h;}
+  if(gpu?.available){const bgScale=Math.min(ratio,1200/r.width,1832/r.height);w=canvas.width=Math.max(1,Math.round(r.width*bgScale));h=canvas.height=Math.max(1,Math.round(r.height*bgScale));}
  }
  function visibleBalls(){
   const c=Math.cos(angle),s=Math.sin(angle);
@@ -110,7 +111,7 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
   for(const f of snow){g.fillStyle='#fff2d6';g.globalAlpha=.22+.3*Math.sin(f.phase+time*.0009)**2;g.fillRect(f.x+Math.sin(time*.0003+f.phase)*.7,(f.y+time*.001*f.s)%H,f.d,f.d);}
   g.globalAlpha=1;
   const trunk=g.createLinearGradient(46,0,54,0);trunk.addColorStop(0,'#2a1b10');trunk.addColorStop(.45,'#765031');trunk.addColorStop(1,'#2b1d11');g.fillStyle=trunk;g.fillRect(46.5,H*.77,7,H*.082);
-  if(gpu?.available){gpu.render(angle,time);}
+  if(gpu?.available){try{gpu.render(angle,time);}catch(e){console.warn('Wish tree GPU runtime fallback',e);gpu.destroy();gpu=null;gpuCanvas.hidden=true;}}
   else {
   const scene=particles.map(o=>({o,p:wishTreeProject(o,angle)})).sort((a,b)=>a.p.z-b.p.z);
   for(const {o,p} of scene){
