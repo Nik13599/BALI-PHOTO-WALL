@@ -10,17 +10,18 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
  const ROTATION_MS=75000;
  let angle=.2,last=0,frame=0,items=[],w=0,h=0,cssW=0,cssH=0,stopped=false;
  function point(t,a,r,d,kind,sprite,phase){return {x:r*Math.cos(a),z:r*Math.sin(a),y:H*(.155+.65*t),d,kind,sprite,phase};}
- for(let i=0;i<620;i++){
+ for(let i=0;i<475;i++){
   const t=Math.pow(rand(),.66),a=rand()*T,r=(2+33*t)*(.72+.29*rand()),v=rand();
   const kind=v<.65?'green':v<.86?'gold':'red';
   const d=(kind==='green'?3.25:kind==='red'?2.35:2.65)*(.52+rand()*.88)*(.70+.55*t);
   particles.push(point(t,a,r,d,kind,Math.floor(rand()*16),rand()*T));
  }
- for(let i=0;i<380;i++){
+ for(let i=0;i<470;i++){
   const t=Math.pow(rand(),.8),a=rand()*T,r=(3+34*t)*(.86+.21*rand());
   particles.push(point(t,a,r,.15+rand()*.52,'light',0,rand()*T));
  }
- for(let i=0;i<100;i++)snow.push({x:rand()*W,y:rand()*H,d:.06+rand()*.18,s:.45+rand()*1.5,phase:rand()*T});
+ for(let i=0;i<180;i++)snow.push({x:rand()*W,y:rand()*H,d:.07+rand()*.22,s:.25+rand()*1.2,phase:rand()*T,flake:false});
+ for(let i=0;i<52;i++)snow.push({x:rand()*W,y:rand()*H,d:.65+rand()*1.65,s:.19+rand()*.58,phase:rand()*T,flake:true});
  function sprite(kind,i){
   const c=document.createElement('canvas');c.width=c.height=128;
   const a=c.getContext('2d');
@@ -30,22 +31,25 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
    a.fillStyle=q;a.fillRect(0,0,128,128);return c;
   }
   if(kind==='gold'){
-   const q=a.createRadialGradient(38,28,2,64,64,58);
-   for(const [x,color] of [[0,'#fffefd'],[.15,'#fff4bd'],[.35,'#d7a645'],[.60,'#6a4914'],[.79,'#291c09'],[.94,'#c28d2b'],[1,'#f9d88b']])q.addColorStop(x,color);
-   a.beginPath();a.arc(64,64,57,0,T);a.fillStyle=q;a.fill();a.save();a.clip();
-   const b=a.createRadialGradient(88,93,0,88,93,36);b.addColorStop(0,'#ffe7a9c0');b.addColorStop(1,'#eab34800');a.fillStyle=b;a.fillRect(0,0,128,128);
-   a.fillStyle='#fffef1';a.beginPath();a.ellipse(37,29,8,5,-.4,0,T);a.fill();a.restore();return c;
+   const q=a.createRadialGradient(37,34,2,64,70,55);
+   for(const [x,color] of [[0,'#ffffe8'],[.11,'#fff0ad'],[.28,'#bd7622'],[.43,'#5b340d'],[.60,'#e6a443'],[.76,'#2c1a08'],[.90,'#a86620'],[1,'#ffe9a8']])q.addColorStop(x,color);
+   a.beginPath();a.arc(64,73,49,0,T);a.fillStyle=q;a.fill();a.save();a.clip();
+   const refl=a.createLinearGradient(0,0,128,100);refl.addColorStop(0,'#fff0');refl.addColorStop(.30,'#fff0');refl.addColorStop(.37,'#fffad9b0');refl.addColorStop(.43,'#fff0');refl.addColorStop(.70,'#fff0');refl.addColorStop(.75,'#ffd88680');refl.addColorStop(.83,'#fff0');refl.addColorStop(1,'#fff0');a.fillStyle=refl;a.fillRect(0,0,128,128);
+   if(i%3===1){for(let j=-4;j<=4;j++){a.strokeStyle='#fff0b45c';a.lineWidth=1.5;a.beginPath();a.ellipse(64,73,Math.abs(j)*10+3,49,j*.08,0,T);a.stroke();}}
+   if(i%3===2){a.strokeStyle='#fff0b480';a.lineWidth=1.2;for(let j=-6;j<=6;j++){a.beginPath();a.moveTo(j*18,16);a.lineTo(j*18+100,130);a.stroke();a.beginPath();a.moveTo(j*18+100,16);a.lineTo(j*18,130);a.stroke();}}
+   a.restore();const cap=a.createLinearGradient(51,0,77,0);cap.addColorStop(0,'#634017');cap.addColorStop(.35,'#fff2b1');cap.addColorStop(.7,'#ba792d');cap.addColorStop(1,'#573413');a.fillStyle=cap;a.fillRect(52,15,24,12);a.strokeStyle='#f9d991';a.lineWidth=2.2;a.beginPath();a.ellipse(64,9,7,6,0,0,T);a.stroke();return c;
   }
-  // Polygon mesh facets, drawn as lit triangles at varied orientations.
-  const phi=(i/16)*T,coords=Array.from({length:6},(_,k)=>[64+Math.cos(phi+k*T/6)*(k%2?54:58),64+Math.sin(phi+k*T/6)*(k%2?49:57)]);
-  const mid=[52+Math.sin(phi)*13,47+Math.cos(phi)*9];
-  const colors=kind==='red'?['#571512','#ad2921','#e94a35','#6d2017','#b62d21','#f57144']:['#07251b','#0b452b','#187446','#29925a','#104c32','#165739'];
-  for(let k=0;k<6;k++){
-   a.fillStyle=colors[(k+i)%6];a.beginPath();a.moveTo(...mid);a.lineTo(...coords[k]);a.lineTo(...coords[(k+1)%6]);a.closePath();a.fill();
-  }
+  const phi=(i/16)*T,n=kind==='red'?6:8;
+  const outer=Array.from({length:n},(_,k)=>[64+Math.cos(phi+k*T/n)*56,64+Math.sin(phi+k*T/n)*54]);
+  const inner=outer.map(([x,y])=>[59+(x-64)*.43,47+(y-64)*.43]);
+  const palettes=kind==='red'?['#300411','#bd082a','#fa3a55','#ff8c9f','#580716','#f71b37']:['#00261e','#006d42','#10b675','#9ef8cc','#004631','#00d895'];
+  function face(p,q,r,j){const grad=a.createLinearGradient(p[0],p[1],q[0],q[1]);grad.addColorStop(0,palettes[(j+i)%6]);grad.addColorStop(.53,palettes[(j+i+2)%6]);grad.addColorStop(1,palettes[(j+i+4)%6]);a.fillStyle=grad;a.beginPath();a.moveTo(...p);a.lineTo(...q);a.lineTo(...r);a.closePath();a.fill();a.strokeStyle=kind==='red'?'#ffcedb49':'#baffdf48';a.lineWidth=.65;a.stroke();}
+  for(let k=0;k<n;k++){let j=(k+1)%n;face(inner[k],outer[k],outer[j],k);face(inner[k],outer[j],inner[j],k+3);face([59,47],inner[k],inner[j],k+1);}
+  a.strokeStyle='#ffffebaa';a.lineWidth=1.4;a.beginPath();a.moveTo(...outer[0]);a.lineTo(...inner[0]);a.lineTo(...inner[1]);a.stroke();
   return c;
  }
- const sprites={green:Array.from({length:16},(_,i)=>sprite('green',i)),red:Array.from({length:16},(_,i)=>sprite('red',i)),gold:[sprite('gold',0)],light:[sprite('light',0)]};
+ const flakes=[];for(let i=0;i<4;i++){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.translate(64,64);x.strokeStyle='#e7f6ff';x.lineWidth=1.6;x.lineCap='round';for(let j=0;j<6;j++){x.save();x.rotate(j*T/6);x.beginPath();x.moveTo(0,0);x.lineTo(0,-52);for(const n of [17,31,42]){const k=(i%2?10:13)*(1-n/85);x.moveTo(0,-n);x.lineTo(-k,-n-8);x.moveTo(0,-n);x.lineTo(k,-n-8);}x.stroke();x.restore();}flakes.push(c);}
+ const sprites={green:Array.from({length:16},(_,i)=>sprite('green',i)),red:Array.from({length:16},(_,i)=>sprite('red',i)),gold:Array.from({length:16},(_,i)=>sprite('gold',i)),light:[sprite('light',0)]};
  const gpuCanvas=document.createElement('canvas');gpuCanvas.className='wish-gpu';gpuCanvas.hidden=true;
  canvas.insertAdjacentElement('afterend',gpuCanvas);
  let gpu=null;try{gpu=window.createWishTreeGPU?.(gpuCanvas,particles)||null;}catch(e){console.warn('Wish tree GPU fallback',e);}
@@ -97,6 +101,9 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
   const a=starRing[i],b=starRing[(i+1)%10],c={x:0,y:starY,z:side*starDepth,d:0};
   starFaces.push(side===1?[c,a,b]:[c,b,a]);
  }
+ function drawStarGlow(){const glow=g.createRadialGradient(50,starY,1,50,starY,15);glow.addColorStop(0,'#ffec9c65');glow.addColorStop(.4,'#ffb52e28');glow.addColorStop(1,'#ffb83500');g.fillStyle=glow;g.fillRect(35,starY-15,30,30);}
+ const starLogo=document.getElementById('starLogo');
+ function positionStarLogo(){if(!starLogo)return;const facing=Math.cos(angle),side=facing>=0?1:-1;const p=wishTreeProject({x:0,y:starY,z:side*3.16,d:0},angle);starLogo.style.transform='translate(-50%,-50%) scale('+Math.abs(facing)*p.k+','+p.k+')';starLogo.style.left=p.x+'%';starLogo.style.top=p.y/H*100+'%';starLogo.style.opacity=String(Math.min(1,Math.abs(facing)*7));}
  function drawStar(){
   const cx=50,cy=starY,glow=g.createRadialGradient(cx,cy,1,cx,cy,17);
   glow.addColorStop(0,'#ffec9c76');glow.addColorStop(.38,'#ffbe3650');glow.addColorStop(1,'#ffb83500');
@@ -127,7 +134,7 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
   g.setTransform(w/W,0,0,h/H,0,0);
   g.fillStyle='#030504';g.fillRect(0,0,W,H);
   const ambient=g.createRadialGradient(50,H*.5,1,50,H*.5,70);ambient.addColorStop(0,'#132b1c');ambient.addColorStop(.6,'#08120c');ambient.addColorStop(1,'#030504');g.fillStyle=ambient;g.fillRect(0,0,W,H);
-  for(const f of snow){g.fillStyle='#fff2d6';g.globalAlpha=.22+.3*Math.sin(f.phase+time*.0009)**2;g.fillRect(f.x+Math.sin(time*.0003+f.phase)*.7,(f.y+time*.001*f.s)%H,f.d,f.d);}
+  for(const f of snow){const x=f.x+Math.sin(time*.0003+f.phase)*1.6,y=(f.y+time*.001*f.s)%H;g.globalAlpha=f.flake?.24+.31*Math.sin(f.phase+time*.0005)**2:.20+.43*Math.sin(f.phase+time*.0009)**2;if(f.flake){g.save();g.translate(x,y);g.rotate(f.phase+time*.00012);g.drawImage(flakes[Math.floor(f.phase)%flakes.length],-f.d/2,-f.d/2,f.d,f.d);g.restore();}else{g.fillStyle='#fff2d6';g.beginPath();g.arc(x,y,f.d/2,0,T);g.fill();}}
   g.globalAlpha=1;
   if(gpu?.available){try{gpu.render(angle,time);}catch(e){console.warn('Wish tree GPU runtime fallback',e);gpu.destroy();gpu=null;gpuCanvas.hidden=true;}}
   else {
@@ -138,10 +145,10 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
    else g.globalAlpha=.94;
    // Fixed facet textures remove simultaneous abrupt sprite changes.
    const sp=sprites[o.kind],idx=sp.length===1?0:o.sprite;
-   g.drawImage(sp[idx],p.x-d/2,p.y-d/2,d,d);
+   if(sp.length>1){const next=(idx+1)%sp.length,mix=(1+Math.sin(angle+o.phase))*.5;g.globalAlpha=.94*(1-mix);g.drawImage(sp[idx],p.x-d/2,p.y-d/2,d,d);g.globalAlpha=.94*mix;g.drawImage(sp[next],p.x-d/2,p.y-d/2,d,d);}else g.drawImage(sp[idx],p.x-d/2,p.y-d/2,d,d);
   }
   }
-  g.globalAlpha=1;drawStar();visibleBalls();
+  g.globalAlpha=1;if(!gpu?.available)drawStar();else drawStarGlow();positionStarLogo();visibleBalls();
  }
  // LED display rotates in a single direction; pointer gestures cannot reverse it.
  window.addEventListener('resize',resize);

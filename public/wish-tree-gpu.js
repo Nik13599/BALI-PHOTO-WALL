@@ -22,10 +22,10 @@ window.createWishTreeGPU=function(canvas,particles){
  }
  // GLSL projection matches wishTreeProject exactly.
  const proj='vec3 turn(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);}\nvec4 project(vec3 p){float w=(210.0-p.z)/210.0;return vec4(p.x/50.0,.04*w-2.0*(p.y-uH*.48)/uH,-p.z/100.0,w);}';
- const vert='#version 300 es\nprecision highp float;\nlayout(location=0) in vec3 aPos;layout(location=1) in vec3 aNormal;layout(location=2) in vec4 aInstance;layout(location=3) in vec2 aStyle;\nuniform float uAngle,uH;out vec3 vNormal,vWorld,vLocal;out float vTint;\n'+proj+'\nvoid main(){float spin=aStyle.x;vec3 p=turn(aPos,spin);vec3 n=turn(aNormal,spin);float c=cos(spin*.63),s=sin(spin*.63);p=vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c);n=vec3(n.x,n.y*c-n.z*s,n.y*s+n.z*c);vWorld=turn(aInstance.xyz+p*aInstance.w,uAngle);vNormal=turn(n,uAngle);vLocal=aPos;vTint=aStyle.y;gl_Position=project(vWorld);}';
- const frag="#version 300 es\nprecision highp float;\nin vec3 vNormal,vWorld,vLocal;in float vTint;\nuniform int uKind;uniform float uH;out vec4 outColor;\nfloat lamp(vec3 r,vec3 p,float power){return pow(max(0.,dot(r,normalize(p))),power);}\nvec3 studio(vec3 r){\n float soft=lamp(r,vec3(-.6,-.65,.8),12.);\n float key=lamp(r,vec3(-.6,-.65,.8),95.);\n float edge=lamp(r,vec3(.8,-.25,-.4),42.);\n float strip=pow(max(0.,cos(r.x*12.+r.z*3.)),32.)*(.25+.75*max(0.,-r.y));\n return vec3(.065,.055,.04)+vec3(1.,.90,.73)*(soft*.7+key*1.6)+vec3(.65,.87,1.)*edge+vec3(1.,.72,.34)*strip*.55;\n}\nvoid main(){\n vec3 N=normalize(vNormal),V=normalize(vec3(0.,uH*.48,210.)-vWorld),L=normalize(vec3(-.5,-.75,.9));\n vec3 R=reflect(-V,N);\n float fres=pow(1.-clamp(dot(N,V),0.,1.),4.);\n float diff=max(dot(N,L),0.);\n vec3 env=studio(R),col;\n if(uKind==1){\n  float lon=atan(vLocal.z,vLocal.x),lat=asin(clamp(normalize(vLocal).y,-1.,1.));\n  float rib=.5+.5*cos(lon*16.+lat*2.7);\n  float tile=.5+.5*cos(lon*14.)*cos(lat*13.);\n  float motif=vTint<.34?1.:vTint<.67?(.52+.48*pow(rib,.5)):(.54+.46*pow(tile,.4));\n  vec3 gold=vec3(1.,.64,.18);\n  col=gold*(.14+.24*diff+env*1.25)*motif+env*.18+vec3(.65,.42,.12)*fres*.25;\n  float cap=(1.-smoothstep(-.49,-.43,vLocal.y));\n  col=mix(col,vec3(.95,.69,.27)*(.45+env),cap*.8);\n }else{\n  vec3 tint=uKind==2?vec3(.92,.018,.10):vec3(.018,.85,.39);\n  vec3 inner=refract(-V,N,1./1.53);\n  float internal=.20+.72*lamp(-inner,vec3(.4,.6,.7),5.)+.52*pow(abs(sin(inner.x*8.+inner.z*6.)),4.);\n  vec3 bounce=studio(normalize(reflect(inner,normalize(N+vec3(.25,.55,-.12)))));\n  col=tint*(.08+internal*.80+diff*.23)+tint*bounce*.7+env*(.10+.78*fres);\n  col+=vec3(.87,.98,1.)*lamp(R,vec3(-.6,-.65,.8),110.)*1.25;\n }\n col=1.-exp(-col*1.5);outColor=vec4(clamp(col,0.,1.),1.);\n}";
+ const vert='#version 300 es\nprecision highp float;\nlayout(location=0) in vec3 aPos;layout(location=1) in vec3 aNormal;layout(location=2) in vec4 aInstance;layout(location=3) in vec2 aStyle;\nuniform float uAngle,uH;uniform int uKind;out vec3 vNormal,vWorld,vLocal;out float vTint;\n'+proj+'\nvoid main(){float spin=aStyle.x;vec3 p=turn(aPos,spin);vec3 n=turn(aNormal,spin);float tilt=(uKind==1||uKind==3)?0.:spin*.63;float c=cos(tilt),s=sin(tilt);p=vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c);n=vec3(n.x,n.y*c-n.z*s,n.y*s+n.z*c);vWorld=turn(aInstance.xyz+p*aInstance.w,uAngle);vNormal=turn(n,uAngle);vLocal=aPos;vTint=aStyle.y;gl_Position=project(vWorld);}';
+ const frag="#version 300 es\nprecision highp float;\nin vec3 vNormal,vWorld,vLocal;in float vTint;\nuniform int uKind;uniform float uH;out vec4 outColor;\nfloat lamp(vec3 r,vec3 p,float power){return pow(max(0.,dot(r,normalize(p))),power);}\nfloat rectLight(vec3 r,vec3 axis,float w,float h){\n vec3 n=normalize(axis),u=normalize(cross(n,vec3(0.,1.,0.))),v=cross(n,u);\n float z=max(.001,dot(r,n));\n return smoothstep(.01,.13,z)*(1.-smoothstep(w,w+.025,abs(dot(r,u)/z)))*(1.-smoothstep(h,h+.04,abs(dot(r,v)/z)));\n}\nvec3 environment(vec3 r){\n vec3 col=vec3(.012,.017,.023)+vec3(.045,.07,.07)*max(0.,-r.y);\n col+=vec3(2.6,2.4,2.1)*rectLight(r,vec3(-.72,-.38,.8),.19,.67);\n col+=vec3(1.7,1.9,2.1)*rectLight(r,vec3(.83,-.18,.25),.09,.55);\n col+=vec3(2.9,1.8,.63)*rectLight(r,vec3(.25,-.9,-.6),.48,.23);\n col+=vec3(1.7,1.2,.55)*rectLight(r,vec3(-.5,.4,-.8),.13,.45);\n col+=vec3(.65,.47,.21)*lamp(r,vec3(.25,.7,.75),8.);\n col+=vec3(4.,3.7,2.9)*lamp(r,vec3(-.5,-.65,.9),130.);\n return col;\n}\nvec3 displayColor(vec3 c){c=max(c,vec3(0.));return pow(c/(1.+c),vec3(.4545));}\nvoid main(){\n vec3 N=normalize(vNormal),V=normalize(vec3(0.,uH*.48,210.)-vWorld);\n vec3 R=reflect(-V,N);\n float nv=clamp(dot(N,V),0.,1.);\n float fres=.04+.96*pow(1.-nv,5.);\n vec3 env=environment(R),col;\n if(uKind==1){\n  float lon=atan(vLocal.z,vLocal.x),lat=asin(clamp(normalize(vLocal).y,-1.,1.));\n  float rib=cos(lon*18.+lat*3.0);\n  float tile=cos(lon*16.)*cos(lat*13.);\n  float snow=pow(max(0.,cos(lon*7.+lat*10.)*cos(lon*7.-lat*10.)),12.);\n  float body=1.-smoothstep(-.49,-.40,-vLocal.y);\n  float cap=1.-smoothstep(-.49,-.46,vLocal.y);\n  vec3 pert=N;\n  if(vTint>.33&&vTint<.67){pert=normalize(N+vec3(.13*rib,.05*tile,.10*tile));}\n  if(vTint>=.67){pert=normalize(N+vec3(.10*tile,.07*rib,-.12*tile));}\n  vec3 gold=vec3(1.,.61,.16);\n  col=environment(reflect(-V,pert))*gold*(vTint<.33?1.1:1.0)+gold*.095;\n  if(vTint>.33&&vTint<.67)col*=.72+.28*pow(abs(rib),.45);\n  if(vTint>=.67)col=col*(.72+.28*abs(tile))+gold*snow*.8;\n  col=mix(col,env*vec3(1.,.76,.36)+vec3(.17,.09,.02),cap);\n }else{\n  vec3 tint=uKind==2?vec3(.92,.018,.055):uKind==3?vec3(1.,.56,.055):vec3(.014,.68,.27);\n  float ior=uKind==3?1.55:1.64;\n  vec3 inside=refract(-V,N,1./ior);\n  vec3 n2=normalize(N+vec3(.52,-.35,.27));\n  vec3 reflected=reflect(inside,n2);\n  vec3 through=environment(normalize(reflect(reflected,normalize(N+vec3(-.37,.28,.53)))));\n  vec3 transmitted=environment(normalize(inside+vec3(.03,.01,.025)));\n  float caustic=pow(abs(sin(inside.x*13.+inside.z*9.+inside.y*5.)),14.);\n  float glint=lamp(R,vec3(-.5,-.65,.9),170.);\n  float bevel=pow(1.-nv,2.6);\n  vec3 absorption=mix(tint,tint*tint,.48);\n  col=(through*.86+transmitted*.48+vec3(.20))*absorption*(1.-fres)\n      +env*(.19+fres*.91)+tint*(.16+caustic*.42)+vec3(1.,.94,.78)*glint*3.1;\n  if(uKind==3)col+=vec3(1.,.48,.045)*(.18+.65*bevel);\n }\n outColor=vec4(displayColor(col),1.);\n}";
  const lightV='#version 300 es\nprecision highp float;layout(location=0) in vec4 aLight;layout(location=1) in float aPhase;uniform float uAngle,uH,uWidth,uTime;out float vGlow;\n'+proj+'\nvoid main(){vec3 p=turn(aLight.xyz,uAngle);gl_Position=project(p);gl_PointSize=clamp(aLight.w*6.*uWidth/100./gl_Position.w,1.,128.);float twinkle=sin(uTime*.002+aPhase);vGlow=.57+.43*twinkle*twinkle;}';
- const lightF='#version 300 es\nprecision highp float;in float vGlow;out vec4 outColor;void main(){float r=length(gl_PointCoord-.5)*2.;float a=(.85*exp(-r*r*5.)+.8*exp(-r*r*40.))*smoothstep(1.,.55,r)*vGlow;outColor=vec4(vec3(1.,.77,.30)*a,min(1.,a));}'.replace('smoothstep(1.,.55,r)','(1.-smoothstep(.55,1.,r))');
+ const lightF='#version 300 es\nprecision highp float;in float vGlow;out vec4 outColor;void main(){float r=length(gl_PointCoord-.5)*2.;vec2 q=abs(gl_PointCoord-.5)*2.;float rays=(exp(-q.x*34.)*exp(-q.y*4.)+exp(-q.y*34.)*exp(-q.x*4.))*.22;float a=(.65*exp(-r*r*6.)+.9*exp(-r*r*48.)+rays)*smoothstep(1.,.55,r)*vGlow;outColor=vec4(vec3(1.,.77,.30)*a,min(1.,a));}'.replace('smoothstep(1.,.55,r)','(1.-smoothstep(.55,1.,r))');
  function makeBuffer(data){const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return b;}
  function attrib(loc,n,stride,offset,div=0){gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,stride*4,offset*4);gl.vertexAttribDivisor(loc,div);}
  function mesh(kind){
@@ -38,12 +38,25 @@ window.createWishTreeGPU=function(canvas,particles){
    let l=Math.hypot(...n)||1;n=n.map(x=>x/l);
    for(const p of [a,b,c]){out.push(...p,...(smooth?p.map(x=>x/(Math.hypot(...p)||1)):n));}
   }
-  if(kind===1){
-   const p=(u,v)=>[.5*Math.sin(u)*Math.cos(v),.5*Math.cos(u),.5*Math.sin(u)*Math.sin(v)];
-   for(let i=0;i<12;i++)for(let j=0;j<20;j++){
-    const a=p(i*Math.PI/12,j*T/20),b=p((i+1)*Math.PI/12,j*T/20),c=p((i+1)*Math.PI/12,(j+1)*T/20),d=p(i*Math.PI/12,(j+1)*T/20);
-    if(i>0)tri(a,b,d,true);if(i<11)tri(b,c,d,true);
+  if(kind===3){
+   const ring=Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,r=8.2*(i%2?.46:1);return [r*Math.cos(a),r*Math.sin(a),0];});
+   for(const side of [-1,1]){
+    const inner=ring.map(p=>[p[0]*.63,p[1]*.63,side*1.75]);
+    const core=[0,0,side*3.15];
+    for(let i=0;i<10;i++){const j=(i+1)%10;tri(core,inner[i],inner[j]);tri(inner[i],ring[i],ring[j]);tri(inner[i],ring[j],inner[j]);}
    }
+  }else if(kind===1){
+   const p=(u,v)=>[.5*Math.sin(u)*Math.cos(v),.5*Math.cos(u),.5*Math.sin(u)*Math.sin(v)];
+   for(let i=0;i<20;i++)for(let j=0;j<28;j++){
+    const a=p(i*Math.PI/20,j*T/28),b=p((i+1)*Math.PI/20,j*T/28),c=p((i+1)*Math.PI/20,(j+1)*T/28),d=p(i*Math.PI/20,(j+1)*T/28);
+    if(i>0)tri(a,b,d,true);if(i<19)tri(b,c,d,true);
+   }
+   // Solid metal neck and toroidal hanging loop, aligned vertically.
+   const ring=(r,y)=>Array.from({length:20},(_,i)=>[r*Math.cos(i*T/20),y,r*Math.sin(i*T/20)]);
+   const lo=ring(.127,-.46),hi=ring(.10,-.575);
+   for(let i=0;i<20;i++){const j=(i+1)%20;tri(lo[i],hi[i],hi[j]);tri(lo[i],hi[j],lo[j]);tri([0,-.575,0],hi[i],hi[j]);}
+   const loop=(u,v)=>[(.082+.017*Math.cos(v))*Math.cos(u),-.632+(.082+.017*Math.cos(v))*Math.sin(u),.017*Math.sin(v)];
+   for(let i=0;i<18;i++)for(let j=0;j<6;j++){const a=loop(i*T/18,j*T/6),b=loop((i+1)*T/18,j*T/6),c=loop((i+1)*T/18,(j+1)*T/6),d=loop(i*T/18,(j+1)*T/6);tri(a,b,c);tri(a,c,d);}
   }else{
    const n=kind===2?6:8,stretch=kind===2?.86:1.28;
    const ring=(r,y,offset=0)=>Array.from({length:n},(_,i)=>[r*Math.cos((i+offset)*T/n),y*stretch,r*Math.sin((i+offset)*T/n)]);
@@ -60,8 +73,8 @@ window.createWishTreeGPU=function(canvas,particles){
  let solids,lights,groups,lightGroup;
  try{
   solids=program(vert,frag);lights=program(lightV,lightF);
-  groups=['green','gold','red'].map((kind,i)=>{
-   const data=mesh(i),p=particles.filter(o=>o.kind===kind);
+  groups=['green','gold','red','star'].map((kind,i)=>{
+   const data=mesh(i),p=i===3?[{x:0,y:H*.103,z:0,d:1,phase:0,sprite:0}]:particles.filter(o=>o.kind===kind);
    const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);
    makeBuffer(data);attrib(0,3,6,0);attrib(1,3,6,3);
    makeBuffer(p.flatMap(o=>[o.x,o.y,o.z,o.d,o.phase,(o.sprite%7)/6]));
