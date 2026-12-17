@@ -1,4 +1,5 @@
 import {attachTree} from './tree.mjs';
+import {attachWishTree} from './wish-tree.mjs';
 import express from 'express';
 import {attachClock} from './clock-control.mjs';
 import {testContestSession,chooseContestEvent} from './contest-test.mjs';
@@ -620,7 +621,7 @@ app.use(helmet({
     useDefaults: false,
     directives: {
       defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:'], styleSrc: ["'self'",(req,res)=>"'nonce-"+res.locals.pageNonce+"'"], scriptSrc: ["'self'",(req,res)=>"'nonce-"+res.locals.pageNonce+"'"],
-      connectSrc: ["'self'"], fontSrc: ["'self'"], objectSrc: ["'none'"], frameAncestors: ["'none'"],
+      connectSrc: ["'self'"], mediaSrc: ["'self'", "blob:"], fontSrc: ["'self'"], objectSrc: ["'none'"], frameAncestors: ["'none'"],
       baseUri: ["'self'"], formAction: ["'self'"]
     }
   }
@@ -630,6 +631,7 @@ app.use('/api', (_req,res,next) => { res.set('Cache-Control','no-store'); next()
 app.use(express.static(path.join(ROOT, 'public'), { index: false, dotfiles: 'deny', maxAge: '15m' }));
 attachClock({app,db,adminAuth,screenAuth,requireAction,asyncRoute,multer,sharp,fs,path,ROOT});
 attachTree({app,db,adminAuth,screenAuth,requireAction,asyncRoute,guestIdentity,ROOT,PUBLIC_URL});
+attachWishTree({app,db,adminAuth,screenAuth,requireAction,asyncRoute,guestIdentity,ROOT,PUBLIC_URL});
 
 // Browsers on the venue's network occasionally receive the HTML but not its
 // static CSS/JS/logo (plain unstyled white screens). The served HTML is now
