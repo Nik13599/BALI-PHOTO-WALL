@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+import Database from 'better-sqlite3';
+import sharp from 'sharp';
+import {attachWishTree} from '../wish-tree.mjs';
+
+test('wish tree: closed initially, consent, moderation, protected media and reset',async t=>{
+ const db=new Database(':memory:'),app=express();app.use(express.json());
+ const guard=role=>(req,res,next)=>req.get('role')===role?next():res.sendStatus(401);
+ attachWishTree({app,db,adminAuth:guard('admin'),screenAuth:guard('screen'),requireAction:(req,res,next)=>req.get('X-BALI-Action')==='1'?next():res.sendStatus(403),asyncRoute:f=>(req,res,next)=>Promise.resolve(f(req,res)).catch(next),guestIdentity:req=>req.get('guest'),ROOT:process.cwd(),PUBLIC_URL:'https://example.test'});
+ const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+ t.after(async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));db.close()});
+ const root='http://127.0.0.1:'+server.address().port+'/api/';
+ const get=(p,role='guest')=>fetch(root+p,{headers:{role,guest:'a'}});
+ const post=(p,data,role='guest')=>fetch(root+p,{method:'POST',headers:{role,guest:'a','X-BALI-Action':'1',...(data instanceof FormData?{}:{'Content-Type':'application/json'})},body:data instanceof FormData?data:JSON.stringify(data)});
+ const admin=(action,id)=>post('admin/wish-tree',{action,id},'admin');
+ const screen=async()=>await (await get('screen/wish-tree','screen')).json();
+ const photo=await sharp({create:{width:8,height:8,channels:3,background:'red'}}).png().toBuffer();
+ const data=()=>{const f=new FormData();f.set('consent','1');f.set('poster',new Blob([photo]),'test.png');return f};
+ assert.equal((await get('screen/wish-tree')).status,401);
+ assert.equal((await post('wish-tree/join',data())).status,400);
+ assert.equal((await admin('open')).status,200);
+ assert.equal((await post('wish-tree/join',data())).status,200);
+ assert.equal((await post('wish-tree/join',data())).status,400);
+ assert.equal((await screen()).items.length,0);
+ const me=(await (await get('wish-tree/state')).json()).me;
+ assert.equal((await get('screen/wish-tree/photo/'+me.id,'screen')).status,404);
+ assert.equal((await admin('approve',me.id)).status,200);
+ assert.equal((await screen()).items[0].name,'Гость BALI');
+ assert.equal((await get('screen/wish-tree/photo/'+me.id,'screen')).headers.get('content-type'),'image/webp');
+ assert.equal((await admin('focus',me.id)).status,200);
+ assert.equal((await screen()).focus.id,me.id);
+ assert.equal((await admin('reject',me.id)).status,200);
+ assert.equal((await screen()).items.length,0);
+ assert.equal((await admin('clear')).status,200);
+ assert.equal((await (await get('wish-tree/state')).json()).me,null);
+});
