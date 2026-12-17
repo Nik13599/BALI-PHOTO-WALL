@@ -15,3 +15,10 @@ test('star has actual through-cut geometry, both faces and inside walls',()=>{
  }
  assert.ok(front>30&&wall>100);assert.ok(Math.abs(front-back)<1e-8);
 });
+
+test('decorative balls are deterministic, collision-spaced and use only three festive colors',()=>{
+ const a=globalThis.wishTreeDecorations();
+ assert.equal(a.length,210);assert.deepEqual(a,globalThis.wishTreeDecorations());
+ assert.equal(new Set(a.map(p=>p.kind)).size,3);
+ for(let i=0;i<a.length;i++){assert.ok(['gold','silver','burgundy'].includes(a[i].kind));for(let j=0;j<i;j++)assert.ok(Math.hypot(a[i].x-a[j].x,a[i].y-a[j].y,a[i].z-a[j].z)>(a[i].d+a[j].d)*.61);}
+});

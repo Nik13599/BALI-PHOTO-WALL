@@ -78,8 +78,8 @@ window.createWishTreeGPU=function(canvas,particles){
  let solids,lights,groups,lightGroup;
  try{
   solids=program(vert,frag);lights=program(lightV,lightF);
-  groups=['green','gold','red','star'].map((kind,i)=>{
-   const data=mesh(i),p=i===3?[{x:0,y:H*.103,z:0,d:1,phase:0,sprite:0}]:particles.filter(o=>o.kind===kind);
+  groups=[3].map(i=>{
+   const data=mesh(i),p=[{x:0,y:H*.103,z:0,d:1,phase:0,sprite:0}];
    const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);
    makeBuffer(data);attrib(0,3,6,0);attrib(1,3,6,3);
    makeBuffer(p.flatMap(o=>[o.x,o.y,o.z,o.d,o.phase,(o.sprite%7)/6]));

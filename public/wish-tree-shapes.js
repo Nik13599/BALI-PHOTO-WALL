@@ -39,5 +39,59 @@
   }
   return out;
  }
+ function paintLogo(ctx,x,y,width,color){
+  ctx.save();ctx.translate(x,y);ctx.scale(width/921,width/921);ctx.translate(-1017.5,-81);
+  ctx.beginPath();for(const poly of logo){poly.forEach(([a,b],i)=>i?ctx.lineTo(a,b):ctx.moveTo(a,b));ctx.closePath();}
+  ctx.fillStyle=color;ctx.fill('evenodd');ctx.restore();
+ }
+ function decorations(){
+  let seed=8122026;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),H=290/190*100,T=2*Math.PI;
+  const result=[];
+  for(let i=0;i<12000&&result.length<210;i++){
+   const t=.045+.91*Math.pow(rand(),.67),a=rand()*T,r=(2.8+32*t)*(.32+.68*rand());
+   const d=(2.65+3.9*Math.pow(rand(),1.7))*(.72+.28*t),v=rand();
+   const q={x:r*Math.cos(a),y:H*(.155+.65*t),z:r*Math.sin(a),d,kind:v<.42?'gold':v<.72?'silver':'burgundy',sprite:Math.floor(rand()*3),phase:rand()*T};
+   if(result.every(p=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)>(p.d+q.d)*.61))result.push(q);
+  }
+  return result;
+ }
+ function ornamentSprite(kind,variant){
+  const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');
+  const img=ctx.createImageData(256,256),data=img.data,R=98,cx=128,cy=143;
+  const tint=kind==='gold'?[1,.61,.18]:kind==='silver'?[.86,.94,1]:[.44,.038,.085];
+  const clamp=x=>Math.max(0,Math.min(1,x)),sig=x=>Math.max(0,Math.min(1,x));
+  function rect(x,y,z,ax,ay,az,w,h){
+   const l=Math.hypot(ax,ay,az);ax/=l;ay/=l;az/=l;
+   const n=x*ax+y*ay+z*az;if(n<=.01)return 0;
+   const ulen=Math.hypot(ax,az),ux=az/ulen,uz=-ax/ulen,vx=ay*uz,vy=az*ux-ax*uz,vz=-ay*ux;
+   return sig((w+.045-Math.abs((x*ux+z*uz)/n))/.045)*sig((h+.055-Math.abs((x*vx+y*vy+z*vz)/n))/.055);
+  }
+  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+   let nx=(x+.5-cx)/R,ny=(y+.5-cy)/R,rr=nx*nx+ny*ny;if(rr>1)continue;
+   let nz=Math.sqrt(1-rr),lon=Math.atan2(nx,nz),lat=Math.asin(ny),ridge=Math.cos(lon*17+lat*3),tile=Math.cos(lon*15)*Math.cos(lat*15);
+   const shift=variant===1?.06*ridge:variant===2?.045*tile:0;
+   const nn=Math.hypot(nx+shift,ny,nz);nx=(nx+shift)/nn;ny/=nn;nz/=nn;
+   const rx=2*nx*nz,ry=2*ny*nz,rz=2*nz*nz-1;
+   let light=.065+.19*Math.max(0,-ry)+2.4*rect(rx,ry,rz,-.7,-.5,.9,.20,.63)+1.4*rect(rx,ry,rz,.9,-.24,.42,.12,.65)+1.1*rect(rx,ry,rz,.35,.72,-.5,.55,.13);
+   const spec=Math.pow(Math.max(0,(rx*-.42+ry*-.57+rz*.70)),75)*3.1;
+   const rim=Math.pow(1-nz,3),engrave=variant===1?.84+.16*Math.abs(ridge):variant===2?.80+.20*Math.abs(tile):1;
+   const j=(y*256+x)*4;
+   for(let k=0;k<3;k++){
+    const metal=kind==='burgundy'?.24:0.065;
+    const value=(light*tint[k]+spec*(.82+.18*tint[k])+rim*.21*tint[k]+metal*(spec+light*.32))*engrave;
+    data[j+k]=Math.round(255*Math.pow(clamp(value/(1+value)),.4545));
+   }
+   data[j+3]=Math.round(255*clamp((1-Math.sqrt(rr))*R));
+  }
+  ctx.putImageData(img,0,0);
+  // Contrasting foil print uses the actual vector contours, not text.
+  paintLogo(ctx,cx,cy+6,137,kind==='burgundy'?'#ffebc5':kind==='silver'?'#202934':'#34200b');
+  const cap=ctx.createLinearGradient(103,0,153,0),metal=kind==='silver'?['#404a55','#f2f7ff','#8594a2','#414b57']:['#634017','#fff2b1','#ba792d','#573413'];
+  [0,.35,.7,1].forEach((v,j)=>cap.addColorStop(v,metal[j]));
+  ctx.fillStyle=cap;ctx.fillRect(103,30,50,24);ctx.strokeStyle=metal[1];ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(128,18,14,12,0,0,2*Math.PI);ctx.stroke();
+  ctx.strokeStyle='#fff7';ctx.lineWidth=1.5;for(let j=109;j<150;j+=7){ctx.beginPath();ctx.moveTo(j,31);ctx.lineTo(j,52);ctx.stroke();}
+  return c.toDataURL('image/png');
+ }
+ root.wishTreePaintLogo=paintLogo;root.wishTreeDecorations=decorations;root.wishTreeOrnamentSprite=ornamentSprite;
  root.wishTreeStarMesh=starMesh;root.wishTreeStarLoops=loops;root.wishTreeStarInside=inside;root.wishTreeStarThickness=thickness;
 })(typeof window==='undefined'?globalThis:window);
