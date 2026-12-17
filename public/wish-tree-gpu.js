@@ -22,8 +22,8 @@ window.createWishTreeGPU=function(canvas,particles){
  }
  // GLSL projection matches wishTreeProject exactly.
  const proj='vec3 turn(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);}\nvec4 project(vec3 p){float w=(210.0-p.z)/210.0;return vec4(p.x/50.0,.04*w-2.0*(p.y-uH*.48)/uH,-p.z/100.0,w);}';
- const vert='#version 300 es\nprecision highp float;\nlayout(location=0) in vec3 aPos;layout(location=1) in vec3 aNormal;layout(location=2) in vec4 aInstance;layout(location=3) in vec2 aStyle;\nuniform float uAngle,uH;out vec3 vNormal,vWorld;out float vTint;\n'+proj+'\nvoid main(){float spin=aStyle.x;vec3 p=turn(aPos,spin);vec3 n=turn(aNormal,spin);float c=cos(spin*.63),s=sin(spin*.63);p=vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c);n=vec3(n.x,n.y*c-n.z*s,n.y*s+n.z*c);vWorld=turn(aInstance.xyz+p*aInstance.w,uAngle);vNormal=turn(n,uAngle);vTint=aStyle.y;gl_Position=project(vWorld);}';
- const frag='#version 300 es\nprecision highp float;in vec3 vNormal,vWorld;in float vTint;uniform int uKind;uniform float uH;out vec4 outColor;\nvoid main(){vec3 N=normalize(vNormal);vec3 V=normalize(vec3(0.,uH*.48,210.)-vWorld);vec3 L=normalize(vec3(-.5,-.75,.9));vec3 R=reflect(-V,N);float diff=max(dot(N,L),0.);float spec=pow(max(dot(N,normalize(L+V)),0.),uKind==1?65.:32.);float rim=pow(1.-max(dot(N,V),0.),2.5);float band=pow(max(0.,sin(R.y*7.+R.x*2.)),8.);float strip=pow(max(0.,cos(R.x*10.+R.z*2.)),20.);vec3 base=uKind==1?vec3(.73,.43,.105):uKind==2?vec3(.54,.048,.045):vec3(.035,.31,.16);vec3 col=base*(.20+.83*diff+.27*vTint)+vec3(1.,.88,.59)*(spec*.88+rim*.14);if(uKind==1)col+=vec3(1.,.78,.31)*(.24*band+.36*strip+.17*rim);else col+=base*(.18*band)+vec3(.16,.31,.22)*(.15*rim);outColor=vec4(clamp(col,0.,1.),1.);}';
+ const vert='#version 300 es\nprecision highp float;\nlayout(location=0) in vec3 aPos;layout(location=1) in vec3 aNormal;layout(location=2) in vec4 aInstance;layout(location=3) in vec2 aStyle;\nuniform float uAngle,uH;out vec3 vNormal,vWorld,vLocal;out float vTint;\n'+proj+'\nvoid main(){float spin=aStyle.x;vec3 p=turn(aPos,spin);vec3 n=turn(aNormal,spin);float c=cos(spin*.63),s=sin(spin*.63);p=vec3(p.x,p.y*c-p.z*s,p.y*s+p.z*c);n=vec3(n.x,n.y*c-n.z*s,n.y*s+n.z*c);vWorld=turn(aInstance.xyz+p*aInstance.w,uAngle);vNormal=turn(n,uAngle);vLocal=aPos;vTint=aStyle.y;gl_Position=project(vWorld);}';
+ const frag="#version 300 es\nprecision highp float;\nin vec3 vNormal,vWorld,vLocal;in float vTint;\nuniform int uKind;uniform float uH;out vec4 outColor;\nfloat lamp(vec3 r,vec3 p,float power){return pow(max(0.,dot(r,normalize(p))),power);}\nvec3 studio(vec3 r){\n float soft=lamp(r,vec3(-.6,-.65,.8),12.);\n float key=lamp(r,vec3(-.6,-.65,.8),95.);\n float edge=lamp(r,vec3(.8,-.25,-.4),42.);\n float strip=pow(max(0.,cos(r.x*12.+r.z*3.)),32.)*(.25+.75*max(0.,-r.y));\n return vec3(.065,.055,.04)+vec3(1.,.90,.73)*(soft*.7+key*1.6)+vec3(.65,.87,1.)*edge+vec3(1.,.72,.34)*strip*.55;\n}\nvoid main(){\n vec3 N=normalize(vNormal),V=normalize(vec3(0.,uH*.48,210.)-vWorld),L=normalize(vec3(-.5,-.75,.9));\n vec3 R=reflect(-V,N);\n float fres=pow(1.-clamp(dot(N,V),0.,1.),4.);\n float diff=max(dot(N,L),0.);\n vec3 env=studio(R),col;\n if(uKind==1){\n  float lon=atan(vLocal.z,vLocal.x),lat=asin(clamp(normalize(vLocal).y,-1.,1.));\n  float rib=.5+.5*cos(lon*16.+lat*2.7);\n  float tile=.5+.5*cos(lon*14.)*cos(lat*13.);\n  float motif=vTint<.34?1.:vTint<.67?(.52+.48*pow(rib,.5)):(.54+.46*pow(tile,.4));\n  vec3 gold=vec3(1.,.64,.18);\n  col=gold*(.14+.24*diff+env*1.25)*motif+env*.18+vec3(.65,.42,.12)*fres*.25;\n  float cap=(1.-smoothstep(-.49,-.43,vLocal.y));\n  col=mix(col,vec3(.95,.69,.27)*(.45+env),cap*.8);\n }else{\n  vec3 tint=uKind==2?vec3(.92,.018,.10):vec3(.018,.85,.39);\n  vec3 inner=refract(-V,N,1./1.53);\n  float internal=.20+.72*lamp(-inner,vec3(.4,.6,.7),5.)+.52*pow(abs(sin(inner.x*8.+inner.z*6.)),4.);\n  vec3 bounce=studio(normalize(reflect(inner,normalize(N+vec3(.25,.55,-.12)))));\n  col=tint*(.08+internal*.80+diff*.23)+tint*bounce*.7+env*(.10+.78*fres);\n  col+=vec3(.87,.98,1.)*lamp(R,vec3(-.6,-.65,.8),110.)*1.25;\n }\n col=1.-exp(-col*1.5);outColor=vec4(clamp(col,0.,1.),1.);\n}";
  const lightV='#version 300 es\nprecision highp float;layout(location=0) in vec4 aLight;layout(location=1) in float aPhase;uniform float uAngle,uH,uWidth,uTime;out float vGlow;\n'+proj+'\nvoid main(){vec3 p=turn(aLight.xyz,uAngle);gl_Position=project(p);gl_PointSize=clamp(aLight.w*6.*uWidth/100./gl_Position.w,1.,128.);float twinkle=sin(uTime*.002+aPhase);vGlow=.57+.43*twinkle*twinkle;}';
  const lightF='#version 300 es\nprecision highp float;in float vGlow;out vec4 outColor;void main(){float r=length(gl_PointCoord-.5)*2.;float a=(.85*exp(-r*r*5.)+.8*exp(-r*r*40.))*smoothstep(1.,.55,r)*vGlow;outColor=vec4(vec3(1.,.77,.30)*a,min(1.,a));}'.replace('smoothstep(1.,.55,r)','(1.-smoothstep(.55,1.,r))');
  function makeBuffer(data){const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return b;}
@@ -44,13 +44,16 @@ window.createWishTreeGPU=function(canvas,particles){
     const a=p(i*Math.PI/12,j*T/20),b=p((i+1)*Math.PI/12,j*T/20),c=p((i+1)*Math.PI/12,(j+1)*T/20),d=p(i*Math.PI/12,(j+1)*T/20);
     if(i>0)tri(a,b,d,true);if(i<11)tri(b,c,d,true);
    }
-  }else if(kind===2){
-   const p=[[-.42,-.42,-.42],[.42,-.42,-.42],[.42,.42,-.42],[-.42,.42,-.42],[-.42,-.42,.42],[.42,-.42,.42],[.42,.42,.42],[-.42,.42,.42]];
-   for(const [a,b,c,d] of [[0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[0,3,7,4],[1,5,6,2]]){tri(p[a],p[b],p[c]);tri(p[a],p[c],p[d]);}
   }else{
-   // Triangular, asymmetric emerald bipyramid with real rotating facets.
-   const ring=Array.from({length:3},(_,i)=>[.48*Math.cos(i*T/3),.045,.48*Math.sin(i*T/3)]);
-   for(let i=0;i<3;i++){tri([.05,-.62,-.04],ring[i],ring[(i+1)%3]);tri([-.08,.37,.09],ring[(i+1)%3],ring[i]);}
+   const n=kind===2?6:8,stretch=kind===2?.86:1.28;
+   const ring=(r,y,offset=0)=>Array.from({length:n},(_,i)=>[r*Math.cos((i+offset)*T/n),y*stretch,r*Math.sin((i+offset)*T/n)]);
+   const top=ring(.24,-.34,.5),girdle=ring(.46,-.04),base=ring(.34,.18,.5);
+   for(let i=0;i<n;i++){const j=(i+1)%n;
+    tri([0,-.34*stretch,0],top[i],top[j]);
+    tri(top[i],girdle[i],girdle[j]);tri(top[i],girdle[j],top[j]);
+    tri(girdle[i],base[i],girdle[j]);tri(girdle[j],base[i],base[j]);
+    tri(base[i],[0,.49*stretch,0],base[j]);
+   }
   }
   return out;
  }

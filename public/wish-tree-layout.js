@@ -1,8 +1,8 @@
 (function(root){
  const TAU=Math.PI*2,H=290/190*100;
  function point(t,a,hero=false){
-  const R=5+32*t,d=hero?11:5+3.1*t;
-  return {t,a,x:R*Math.cos(a),z:R*Math.sin(a),y:H*(.195+.60*t),d,maxD:hero?11:Math.max(d,t<.48?8.2:7.7),hero};
+  const R=5+32*t,d=8.6;
+  return {t,a,x:R*Math.cos(a),z:R*Math.sin(a),y:H*(.195+.60*t),d,maxD:d,hero};
  }
  function clearance(a,b){return Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)/(((a.maxD??a.d)+(b.maxD??b.d))/2);}
  function slots(){
@@ -25,19 +25,19 @@
  }
  function project(p,angle){
   const c=Math.cos(angle),s=Math.sin(angle),x=p.x*c-p.z*s,z=p.x*s+p.z*c,k=210/(210-z);
-  return {x:50+x*k,y:H*.48+(p.y-H*.48)*k,z,k,d:p.d*k,visibility:1};
+  return {x:50+x*k,y:H*.48+(p.y-H*.48)*k,z,k,d:p.d,visibility:1};
  }
  // Fit at the unprojected stage width, then move the whole ornament as one
  // composited object. Splits prefer word boundaries but never discard characters.
  function fitName(slot,raw,width,measure){
-  const name=String(raw||'Гость BALI'),font=Math.min(slot.hero?29:22,width*(slot.hero?.0155:.0115));
+  const name=String(raw||'Гость BALI'),font=Math.min(26,width*.014);
   const parts=typeof Intl!=='undefined'&&Intl.Segmenter?Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(name),s=>s.segment):Array.from(name);
   const needed=(line,size)=>measure(line,size);
   const padding=Math.max(2,width*.003);
   const available=d=>Math.max(1,width*d*.0078-padding);
   const maxD=slot.maxD??slot.d;
   let lines=[name],lineWidth=needed(name,font);
-  // Enlarge a small ornament before resorting to a two-line label.
+  // Keep a single diameter; split long names before reducing their font.
   if(lineWidth>available(maxD)&&parts.length>1){
    let best=null;
    for(let i=1;i<parts.length;i++){
@@ -48,8 +48,7 @@
    }
    if(best){lines=best.lines;lineWidth=best.w;}
   }
-  const heightNeeded=(font*1.14*lines.length+padding)/.26;
-  const d=Math.min(maxD,Math.max(slot.d,(lineWidth+padding)/(.0078*width),heightNeeded*100/width));
+  const d=slot.d;
   const maxFontWidth=font*Math.min(1,available(d)/Math.max(1,lineWidth));
   const maxFontHeight=Math.max(.5,(width*d*.0026-padding)/(1.14*lines.length));
   return {d,lines,font:Math.max(.5,Math.min(font,maxFontWidth,maxFontHeight))};

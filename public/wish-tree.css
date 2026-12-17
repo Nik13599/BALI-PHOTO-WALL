@@ -23,7 +23,7 @@
 .rotating-ball img,.rotating-ball video{z-index:1;left:15%;top:12%;width:70%;height:70%;border:1px solid #fff2ca9c;box-shadow:0 .06cqw .3cqw #0008;object-fit:cover}
 .rotating-ball .playmark{z-index:3;right:13%;bottom:22%;font-size:clamp(7px,.9cqw,17px)}
 .rotating-ball .guest-name{z-index:3;top:auto;bottom:6%;left:50%;max-width:84%;min-width:50%;padding:.15em .38em;border-radius:999px;background:linear-gradient(#2c251de8,#0b0c0bef);border:1px solid #efcd838c;font-size:clamp(8px,1.15cqw,22px);font-weight:600;line-height:1.12;text-align:center;box-shadow:0 1px 3px #000b;color:#fff4d7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rotating-ball:first-child .guest-name{font-size:clamp(10px,1.55cqw,29px)}
+
 
 /* Full names: measured font, up to two intact lines, no ellipsis or clipping.
    Sphere enlargement is limited by the collision-tested reserved slot. */
@@ -36,3 +36,7 @@
 #stage footer#qrCta{left:auto;right:5%;bottom:2.6%;display:flex;align-items:center;justify-content:flex-end;gap:2cqw;max-width:90%;z-index:3}
 #qrCta .qr-text{font-size:2cqw;line-height:1.28;font-weight:600;letter-spacing:.015em;text-align:right;color:#fff4db;text-shadow:0 1px 4px #000;white-space:nowrap}
 #qrCta #qr{display:block;width:14cqw;height:14cqw;object-fit:contain;flex:0 0 14cqw;background:#fff;border:2px solid #fff;border-radius:.6cqw}
+
+/* Equal-diameter guest ornaments: rich warm gold trim and polished glass. */
+.rotating-ball{border:1px solid #ffe4a8d9;box-shadow:inset 0 0 .30cqw #fff9,inset 0 0 .68cqw #ffb84d70,0 0 .24cqw #f6b95360,0 .16cqw .55cqw #0009}
+.rotating-ball .guest-name{background:linear-gradient(#38230fec,#100b06f5);border-color:#f8cc77c0;color:#ffedc7}

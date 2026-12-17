@@ -10,13 +10,13 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
  const ROTATION_MS=75000;
  let angle=.2,last=0,frame=0,items=[],w=0,h=0,cssW=0,cssH=0,stopped=false;
  function point(t,a,r,d,kind,sprite,phase){return {x:r*Math.cos(a),z:r*Math.sin(a),y:H*(.155+.65*t),d,kind,sprite,phase};}
- for(let i=0;i<1280;i++){
-  const t=Math.pow(rand(),.66),a=rand()*T,r=(2+33*t)*(.63+.38*rand()),v=rand();
-  const kind=v<.71?'green':v<.92?'gold':'red';
-  const d=(kind==='green'?2.9:kind==='red'?1.5:2.1)*(.45+rand()*.95)*(.70+.55*t);
+ for(let i=0;i<620;i++){
+  const t=Math.pow(rand(),.66),a=rand()*T,r=(2+33*t)*(.72+.29*rand()),v=rand();
+  const kind=v<.65?'green':v<.86?'gold':'red';
+  const d=(kind==='green'?3.25:kind==='red'?2.35:2.65)*(.52+rand()*.88)*(.70+.55*t);
   particles.push(point(t,a,r,d,kind,Math.floor(rand()*16),rand()*T));
  }
- for(let i=0;i<630;i++){
+ for(let i=0;i<380;i++){
   const t=Math.pow(rand(),.8),a=rand()*T,r=(3+34*t)*(.86+.21*rand());
   particles.push(point(t,a,r,.15+rand()*.52,'light',0,rand()*T));
  }
@@ -82,12 +82,12 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
    const x=slot.x*c-slot.z*s,z=slot.x*s+slot.z*c,k=210/(210-z);
    const px=(50+x*k)*cssW/100,py=(H*.48+(slot.y-H*.48)*k)*cssH/H;
    // Only a composited transform changes each frame; no layout or fade toggles.
-   ball.style.transform='translate3d('+px+'px,'+py+'px,0) scale('+k+') translate(-50%,-50%)';
+   ball.style.transform='translate3d('+px+'px,'+py+'px,0) translate(-50%,-50%)';
    ball.style.zIndex=String(200+Math.round(z*4));
   }
  }
  // A double-sided, faceted five-point star in world coordinates.
- const starY=H*.103,starR=8.2,starDepth=2.2;
+ const starY=H*.103,starR=8.2,starDepth=3.0;
  const starRing=Array.from({length:10},(_,i)=>{
   const a=-Math.PI/2+i*Math.PI/5,r=starR*(i%2?.46:1);
   return {x:r*Math.cos(a),y:starY+r*Math.sin(a),z:0,d:0};
@@ -113,8 +113,10 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
    return {p,z:p.reduce((sum,q)=>sum+q.z,0)/3,light};
   }).sort((a,b)=>a.z-b.z);
   for(const f of faces){
-   const l=72+25*f.light;
-   g.fillStyle='hsl(43 100% '+l+'%)';g.strokeStyle='hsl(44 96% '+Math.min(98,l+5)+'%)';g.lineWidth=.055;
+   const l=37+60*f.light;
+   const grad=g.createLinearGradient(f.p[0].x,f.p[0].y,f.p[1].x,f.p[1].y);
+   grad.addColorStop(0,'hsl(42 100% '+Math.min(97,l+25)+'%)');grad.addColorStop(.52,'hsl(38 100% '+l+'%)');grad.addColorStop(1,'hsl(48 100% '+Math.min(98,l+12)+'%)');
+   g.fillStyle=grad;g.strokeStyle='hsl(46 100% '+Math.min(98,l+27)+'%)';g.lineWidth=.085;
    g.beginPath();g.moveTo(f.p[0].x,f.p[0].y);g.lineTo(f.p[1].x,f.p[1].y);g.lineTo(f.p[2].x,f.p[2].y);g.closePath();g.fill();g.stroke();
   }
  }
