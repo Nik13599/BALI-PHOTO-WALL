@@ -4,10 +4,11 @@
   function slots(){
     const rows=12,levels=Array.from({length:rows},(_,r)=>{
       const t=r/(rows-1),diam=3.5+4.0*t,half=1.5+34*t,spacing=diam*1.23;
-      const n=Math.floor(half/spacing),a=[{x:50,y:18+62*t,d:diam,row:r}];
+      const shift=r===0?0:(r%2?1:-1)*Math.min(half*.24,spacing*.34);
+    const n=Math.floor((half-Math.abs(shift))/spacing),a=[{x:50+shift,y:18+62*t,d:diam,row:r}];
       for(let j=1;j<=n;j++){
         const s=r%2?1:-1;
-        a.push({x:50+s*j*spacing,y:18+62*t,d:diam,row:r},{x:50-s*j*spacing,y:18+62*t,d:diam,row:r});
+        a.push({x:50+shift+s*j*spacing,y:18+62*t,d:diam,row:r},{x:50+shift-s*j*spacing,y:18+62*t,d:diam,row:r});
       }
       return a;
     });

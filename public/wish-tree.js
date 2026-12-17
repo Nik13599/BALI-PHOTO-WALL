@@ -59,7 +59,7 @@ function renderScreen(s){
  if(!$('qr').getAttribute('src'))$('qr').src='/api/screen/wish-tree/qr';
  $('qr').hidden=!s.enabled;
  $('count').textContent=s.enabled?s.items.length+' поздравлений':'Приём поздравлений закрыт';
- if(!$('pine').width||!$('pine').dataset.ready){drawPine();$('pine').dataset.ready='1';}
+ if(!$('pine').dataset.ready){drawPine();$('pine').dataset.ready='1';}
  const pages=Math.max(1,Math.ceil(s.items.length/slots.length)),p=Math.floor(Date.now()/24000)%pages;
  if(page!==p||revision!==s.revision){
   stopClip();page=p;revision=s.revision;
@@ -72,7 +72,7 @@ function renderScreen(s){
  // Play one video within its glass ornament at a time; all other balls use posters.
  if(!f){const clips=s.items.slice(p*slots.length,(p+1)*slots.length).filter(x=>x.clip);
   const item=clips[Math.floor(Date.now()/16000)%clips.length];
-  if(item&&playing?.id!==item.id){stopClip();const b=balls.get(item.id);if(b){const img=b.querySelector('img'),v=document.createElement('video');v.src='/api/screen/wish-tree/video/'+item.id;v.muted=true;v.loop=true;v.playsInline=true;v.autoplay=true;b.append(v);playing={id:item.id,video:v,img};v.play().then(()=>{if(playing?.video===v&&img)img.hidden=true}).catch(()=>stopClip());}}
+  if(item&&playing?.id!==item.id){stopClip();const b=balls.get(item.id);if(b){const img=b.querySelector('img'),v=document.createElement('video');v.src='/api/screen/wish-tree/video/'+item.id;v.muted=true;v.loop=true;v.playsInline=true;v.autoplay=true;b.append(v);playing={id:item.id,video:v,img};v.play().then(()=>{if(playing?.video===v&&img)img.hidden=true}).catch(()=>{if(playing?.video===v)stopClip()});}}
  }
 }
 function renderAdmin(s){

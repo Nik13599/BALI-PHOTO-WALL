@@ -620,7 +620,7 @@ app.use(helmet({
   contentSecurityPolicy: {
     useDefaults: false,
     directives: {
-      defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:'], styleSrc: ["'self'",(req,res)=>"'nonce-"+res.locals.pageNonce+"'"], scriptSrc: ["'self'",(req,res)=>"'nonce-"+res.locals.pageNonce+"'"],
+      defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], styleSrc: ["'self'",(req,res)=>"'nonce-"+res.locals.pageNonce+"'"], scriptSrc: ["'self'",(req,res)=>"'nonce-"+res.locals.pageNonce+"'"],
       connectSrc: ["'self'"], mediaSrc: ["'self'", "blob:"], fontSrc: ["'self'"], objectSrc: ["'none'"], frameAncestors: ["'none'"],
       baseUri: ["'self'"], formAction: ["'self'"]
     }
