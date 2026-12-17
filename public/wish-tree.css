@@ -24,3 +24,10 @@
 .rotating-ball .playmark{z-index:3;right:13%;bottom:22%;font-size:clamp(7px,.9cqw,17px)}
 .rotating-ball .guest-name{z-index:3;top:auto;bottom:6%;left:50%;max-width:84%;min-width:50%;padding:.15em .38em;border-radius:999px;background:linear-gradient(#2c251de8,#0b0c0bef);border:1px solid #efcd838c;font-size:clamp(8px,1.15cqw,22px);font-weight:600;line-height:1.12;text-align:center;box-shadow:0 1px 3px #000b;color:#fff4d7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rotating-ball:first-child .guest-name{font-size:clamp(10px,1.55cqw,29px)}
+
+/* Full names: measured font, up to two intact lines, no ellipsis or clipping.
+   Sphere enlargement is limited by the collision-tested reserved slot. */
+.rotating-ball .guest-name{width:84%;max-width:84%;min-width:0;padding:0 .12em;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.14;bottom:6%;border-radius:.7em}
+.rotating-ball .guest-name span{display:block;white-space:pre;text-align:center;line-height:inherit;overflow:visible;text-overflow:clip}
+.rotating-ball.name-two img,.rotating-ball.name-two video{top:9%;left:18%;width:64%;height:64%}
+.rotating-ball.name-two .playmark{bottom:29%}

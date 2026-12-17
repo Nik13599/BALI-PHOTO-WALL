@@ -58,6 +58,23 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
   w=canvas.width=Math.max(1,Math.round(r.width*ratio));h=canvas.height=Math.max(1,Math.round(r.height*ratio));
   if(gpu){gpuCanvas.width=w;gpuCanvas.height=h;}
   if(gpu?.available){const bgScale=Math.min(ratio,1200/r.width,1832/r.height);w=canvas.width=Math.max(1,Math.round(r.width*bgScale));h=canvas.height=Math.max(1,Math.round(r.height*bgScale));}
+  fitBalls();
+ }
+ const nameMeasure=document.createElement('canvas').getContext('2d');
+ function fitBalls(){
+  if(!cssW||!nameMeasure)return;
+  for(const {ball,slot} of items){
+   const label=ball.querySelector('.guest-name');
+   if(!label)continue;
+   const fit=wishTreeFitName(slot,ball.title,cssW,(text,size)=>{
+    nameMeasure.font='600 '+size+'px system-ui, sans-serif';
+    return nameMeasure.measureText(text).width;
+   });
+   ball.style.width=fit.d+'%';label.style.fontSize=fit.font+'px';
+   ball.classList.toggle('name-two',fit.lines.length>1);
+   const rows=fit.lines.map(line=>{const span=document.createElement('span');span.textContent=line;return span;});
+   label.replaceChildren(...rows);
+  }
  }
  function visibleBalls(){
   const c=Math.cos(angle),s=Math.sin(angle);
@@ -128,5 +145,5 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
  // LED display rotates in a single direction; pointer gestures cannot reverse it.
  window.addEventListener('resize',resize);
  resize();frame=requestAnimationFrame(render);
- return {resize,update(list){items=list.map((ball,i)=>({ball,slot:slots[i]}));for(const {ball,slot} of items){ball.style.left='0';ball.style.top='0';ball.style.width=slot.d+'%';ball.style.opacity='1';ball.style.visibility='visible';}},pause(v){stopped=v;},destroy(){cancelAnimationFrame(frame);window.removeEventListener('resize',resize);gpu?.destroy();gpuCanvas.remove();}};
+ return {resize,update(list){items=list.map((ball,i)=>({ball,slot:slots[i]}));for(const {ball,slot} of items){ball.style.left='0';ball.style.top='0';ball.style.width=slot.d+'%';ball.style.opacity='1';ball.style.visibility='visible';}fitBalls();},pause(v){stopped=v;},destroy(){cancelAnimationFrame(frame);window.removeEventListener('resize',resize);gpu?.destroy();gpuCanvas.remove();}};
 };
