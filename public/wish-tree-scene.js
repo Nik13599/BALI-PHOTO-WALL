@@ -10,18 +10,18 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
  const ROTATION_MS=75000;
  let angle=.2,last=0,frame=0,items=[],w=0,h=0,cssW=0,cssH=0,stopped=false;
  function point(t,a,r,d,kind,sprite,phase){return {x:r*Math.cos(a),z:r*Math.sin(a),y:H*(.155+.65*t),d,kind,sprite,phase};}
- for(let i=0;i<550;i++){
-  const t=Math.pow(rand(),.66),a=rand()*T,r=(2+33*t)*(i<475?(.72+.29*rand()):(.19+.48*rand())),v=rand();
-  const kind=i>=475?(v<.75?'green':'red'):(v<.65?'green':v<.86?'gold':'red');
-  const d=(kind==='green'?3.25:kind==='red'?2.35:2.65)*(.52+rand()*.88)*(.70+.55*t)*(i>=475?.88:1);
+ for(let i=0;i<310;i++){
+  const t=Math.pow(rand(),.66),a=rand()*T,r=(2+33*t)*(i<260?(.67+.34*rand()):(.18+.55*rand())),v=rand();
+  const kind=i>=260?(v<.82?'green':'red'):(v<.62?'green':v<.87?'gold':'red');
+  const d=(kind==='green'?7.6:kind==='red'?2.7:3.1)*(.64+rand()*.65)*(.67+.55*t)*(i>=260?.82:1);
   particles.push(point(t,a,r,d,kind,Math.floor(rand()*16),rand()*T));
  }
- for(let i=0;i<470;i++){
+ for(let i=0;i<510;i++){
   const t=Math.pow(rand(),.8),a=rand()*T,r=(3+34*t)*(.86+.21*rand());
   particles.push(point(t,a,r,.15+rand()*.52,'light',0,rand()*T));
  }
  for(let i=0;i<180;i++)snow.push({x:rand()*W,y:rand()*H,d:.07+rand()*.22,s:.25+rand()*1.2,phase:rand()*T,flake:false});
- for(let i=0;i<52;i++)snow.push({x:rand()*W,y:rand()*H,d:.65+rand()*1.65,s:.19+rand()*.58,phase:rand()*T,flake:true});
+ for(let i=0;i<68;i++)snow.push({x:rand()*W,y:rand()*H,d:.65+rand()*1.65,s:.19+rand()*.58,phase:rand()*T,flake:true});
  function sprite(kind,i){
   const c=document.createElement('canvas');c.width=c.height=128;
   const a=c.getContext('2d');
@@ -38,6 +38,13 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
    if(i%3===1){for(let j=-4;j<=4;j++){a.strokeStyle='#fff0b45c';a.lineWidth=1.5;a.beginPath();a.ellipse(64,73,Math.abs(j)*10+3,49,j*.08,0,T);a.stroke();}}
    if(i%3===2){a.strokeStyle='#fff0b480';a.lineWidth=1.2;for(let j=-6;j<=6;j++){a.beginPath();a.moveTo(j*18,16);a.lineTo(j*18+100,130);a.stroke();a.beginPath();a.moveTo(j*18+100,16);a.lineTo(j*18,130);a.stroke();}}
    a.restore();const cap=a.createLinearGradient(51,0,77,0);cap.addColorStop(0,'#634017');cap.addColorStop(.35,'#fff2b1');cap.addColorStop(.7,'#ba792d');cap.addColorStop(1,'#573413');a.fillStyle=cap;a.fillRect(52,15,24,12);a.strokeStyle='#f9d991';a.lineWidth=2.2;a.beginPath();a.ellipse(64,9,7,6,0,0,T);a.stroke();return c;
+  }
+  if(kind==='green'){
+   a.save();a.translate(64,64);a.rotate((i%5-2)*.12);a.translate(-64,-64);
+   const stem=t=>[64+8*Math.sin(t*2.7),118-110*t];
+   a.strokeStyle='#94bd46';a.lineWidth=1.6;a.beginPath();for(let j=0;j<=24;j++){const p=stem(j/24);if(j===0)a.moveTo(...p);else a.lineTo(...p);}a.stroke();
+   for(let j=0;j<13;j++)for(const side of [-1,1]){const t=.09+j*.066,p=stem(t),len=48*Math.pow(Math.sin(Math.PI*t),.78)*(1-.18*t),tip=[p[0]+side*len,p[1]-13-12*t];const grad=a.createLinearGradient(p[0],p[1],tip[0],tip[1]);grad.addColorStop(0,'#1b582a');grad.addColorStop(.38,'#74bc57');grad.addColorStop(.57,'#1b7c42');grad.addColorStop(1,'#0b3824');a.fillStyle=grad;a.beginPath();a.moveTo(...p);a.quadraticCurveTo(p[0]+side*len*.60,p[1]-30,...tip);a.quadraticCurveTo(p[0]+side*len*.55,p[1]-8,...p);a.fill();a.strokeStyle='#a5e38488';a.lineWidth=.6;a.beginPath();a.moveTo(...p);a.quadraticCurveTo(p[0]+side*len*.55,p[1]-19,...tip);a.stroke();}
+   a.restore();return c;
   }
   const phi=(i/16)*T,n=kind==='red'?6:8;
   const outer=Array.from({length:n},(_,k)=>[64+Math.cos(phi+k*T/n)*56,64+Math.sin(phi+k*T/n)*54]);
@@ -90,42 +97,21 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
    ball.style.zIndex=String(200+Math.round(z*4));
   }
  }
- // A double-sided, faceted five-point star in world coordinates.
- const starY=H*.103,starR=8.2,starDepth=3.0;
- const starRing=Array.from({length:10},(_,i)=>{
-  const a=-Math.PI/2+i*Math.PI/5,r=starR*(i%2?.46:1);
-  return {x:r*Math.cos(a),y:starY+r*Math.sin(a),z:0,d:0};
- });
- const starFaces=[];
- for(const side of [-1,1])for(let i=0;i<10;i++){
-  const a=starRing[i],b=starRing[(i+1)%10],c={x:0,y:starY,z:side*starDepth,d:0};
-  starFaces.push(side===1?[c,a,b]:[c,b,a]);
+ // The perforated star uses matching 3D geometry in both rendering paths.
+ const starY=H*.103,starLoops=window.wishTreeStarLoops,starZ=window.wishTreeStarThickness;
+ function drawStarGlow(){
+  const glow=g.createRadialGradient(50,starY,0,50,starY,18);glow.addColorStop(0,'#ffb73c20');glow.addColorStop(.38,'#ffbc372d');glow.addColorStop(1,'#ffb83500');g.fillStyle=glow;g.fillRect(32,starY-18,36,36);
+  // Light rays radiate around the silhouette without filling the letter openings.
+  const a=.12+.08*Math.sin(angle*5)**2;g.save();g.translate(50,starY);g.globalAlpha=a;for(let i=0;i<8;i++){g.rotate(T/8);const q=g.createLinearGradient(0,0,0,-13);q.addColorStop(0,'#ffe9ae00');q.addColorStop(.42,'#ffdb7db0');q.addColorStop(1,'#ffcb5400');g.fillStyle=q;g.beginPath();g.moveTo(-.12,-4);g.lineTo(.12,-4);g.lineTo(0,-13);g.fill();}g.restore();
  }
- function drawStarGlow(){const glow=g.createRadialGradient(50,starY,0,50,starY,19);glow.addColorStop(0,'#fff2bda6');glow.addColorStop(.22,'#ffdb7775');glow.addColorStop(.48,'#ffb52e30');glow.addColorStop(1,'#ffb83500');g.fillStyle=glow;g.fillRect(31,starY-19,38,38);}
- const starLogo=document.getElementById('starLogo');
- function positionStarLogo(){if(!starLogo)return;const facing=Math.abs(Math.cos(angle));const scale=.62+.38*facing;starLogo.style.transform='translate(-50%,-50%) scale('+scale+',1)';starLogo.style.left='50%';starLogo.style.top=starY/H*100+'%';starLogo.style.opacity='1';starLogo.style.setProperty('--star-brightness',String(.88+.12*Math.sin(angle*5)**2));}
  function drawStar(){
-  const cx=50,cy=starY,glow=g.createRadialGradient(cx,cy,1,cx,cy,17);
-  glow.addColorStop(0,'#ffec9c76');glow.addColorStop(.38,'#ffbe3650');glow.addColorStop(1,'#ffb83500');
-  g.fillStyle=glow;g.fillRect(cx-17,cy-17,34,34);
-  const c=Math.cos(angle),s=Math.sin(angle);
-  const faces=starFaces.map(f=>{
-   const p=f.map(v=>wishTreeProject(v,angle));
-   const u={x:f[1].x-f[0].x,y:f[1].y-f[0].y,z:f[1].z-f[0].z};
-   const v={x:f[2].x-f[0].x,y:f[2].y-f[0].y,z:f[2].z-f[0].z};
-   const nx=u.y*v.z-u.z*v.y,ny=u.z*v.x-u.x*v.z,nz=u.x*v.y-u.y*v.x;
-   const n=Math.hypot(nx,ny,nz)||1;
-   const rx=nx*c-nz*s,rz=nx*s+nz*c;
-   const light=Math.max(0,(-.35*rx-.55*ny+.75*rz)/n);
-   return {p,z:p.reduce((sum,q)=>sum+q.z,0)/3,light};
-  }).sort((a,b)=>a.z-b.z);
-  for(const f of faces){
-   const l=45+52*f.light;
-   const grad=g.createLinearGradient(f.p[0].x,f.p[0].y,f.p[1].x,f.p[1].y);
-   grad.addColorStop(0,'hsl(42 100% '+Math.min(97,l+25)+'%)');grad.addColorStop(.52,'hsl(38 100% '+l+'%)');grad.addColorStop(1,'hsl(48 100% '+Math.min(98,l+12)+'%)');
-   g.fillStyle=grad;g.strokeStyle='hsl(46 100% '+Math.min(98,l+27)+'%)';g.lineWidth=.085;
-   g.beginPath();g.moveTo(f.p[0].x,f.p[0].y);g.lineTo(f.p[1].x,f.p[1].y);g.lineTo(f.p[2].x,f.p[2].y);g.closePath();g.fill();g.stroke();
-  }
+  const project=(p,z)=>wishTreeProject({x:p[0],y:p[1]+starY,z,d:0},angle);
+  const c=Math.cos(angle),s=Math.sin(angle),far=c>=0?-starZ:starZ,near=-far;
+  function face(z){g.beginPath();for(const poly of starLoops){poly.forEach((v,i)=>{const p=project(v,z);if(i===0)g.moveTo(p.x,p.y);else g.lineTo(p.x,p.y);});g.closePath();}const q=g.createLinearGradient(43,starY-6,57,starY+6);q.addColorStop(0,'#fff5b9');q.addColorStop(.26,'#d99520');q.addColorStop(.52,'#ffe3a1');q.addColorStop(.77,'#8b4e0d');q.addColorStop(1,'#f9d171');g.fillStyle=q;g.fill('evenodd');}
+  face(far);
+  const walls=[];for(const poly of starLoops)for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],p=[project(a,far),project(b,far),project(b,near),project(a,near)];walls.push({p,z:p.reduce((n,q)=>n+q.z,0)/4,light:.3+.6*Math.abs((b[1]-a[1])*s/(Math.hypot(b[0]-a[0],b[1]-a[1])||1))});}
+  walls.sort((a,b)=>a.z-b.z);for(const f of walls){g.fillStyle='hsl(39 86% '+(26+f.light*35)+'%)';g.beginPath();f.p.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();g.fill();}
+  face(near);
  }
  function render(time){
   frame=requestAnimationFrame(render);
@@ -133,7 +119,7 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
   if(last)angle=(angle+Math.max(0,Math.min(100,time-last))*T/ROTATION_MS)%T;last=time;
   g.setTransform(w/W,0,0,h/H,0,0);
   g.fillStyle='#030504';g.fillRect(0,0,W,H);
-  const ambient=g.createRadialGradient(50,H*.5,1,50,H*.5,70);ambient.addColorStop(0,'#132b1c');ambient.addColorStop(.6,'#08120c');ambient.addColorStop(1,'#030504');g.fillStyle=ambient;g.fillRect(0,0,W,H);
+  const ambient=g.createRadialGradient(50,H*.5,1,50,H*.5,70);ambient.addColorStop(0,'#10261b');ambient.addColorStop(.6,'#060e09');ambient.addColorStop(1,'#030504');g.fillStyle=ambient;g.fillRect(0,0,W,H);
   for(const f of snow){const x=f.x+Math.sin(time*.0003+f.phase)*1.6,y=(f.y+time*.001*f.s)%H;g.globalAlpha=f.flake?.24+.31*Math.sin(f.phase+time*.0005)**2:.20+.43*Math.sin(f.phase+time*.0009)**2;if(f.flake){g.save();g.translate(x,y);g.rotate(f.phase+time*.00012);g.drawImage(flakes[Math.floor(f.phase)%flakes.length],-f.d/2,-f.d/2,f.d,f.d);g.restore();}else{g.fillStyle='#fff2d6';g.beginPath();g.arc(x,y,f.d/2,0,T);g.fill();}}
   g.globalAlpha=1;
   if(gpu?.available){try{gpu.render(angle,time);}catch(e){console.warn('Wish tree GPU runtime fallback',e);gpu.destroy();gpu=null;gpuCanvas.hidden=true;}}
@@ -148,7 +134,7 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
    if(o.kind==='green'||o.kind==='red'){const spin=o.phase+angle*(2+o.sprite%3),u=((spin%T+T)%T)*sp.length/T,j=Math.floor(u),blend=u-j;g.save();g.translate(p.x,p.y);g.rotate(spin+angle);g.scale(.72+.28*Math.abs(Math.cos(spin)),1);g.globalAlpha=1-blend;g.drawImage(sp[j],-d/2,-d/2,d,d);g.globalAlpha=blend;g.drawImage(sp[(j+1)%sp.length],-d/2,-d/2,d,d);g.restore();}else g.drawImage(sp[idx],p.x-d/2,p.y-d/2,d,d);
   }
   }
-  g.globalAlpha=1;if(!gpu?.available)drawStar();else drawStarGlow();positionStarLogo();visibleBalls();
+  g.globalAlpha=1;drawStarGlow();if(!gpu?.available)drawStar();visibleBalls();
  }
  // LED display rotates in a single direction; pointer gestures cannot reverse it.
  window.addEventListener('resize',resize);
