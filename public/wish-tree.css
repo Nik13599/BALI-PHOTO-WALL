@@ -11,3 +11,16 @@
 #pine{touch-action:auto}
 .rotating-ball{border:1px solid #e8c78b;box-shadow:inset 0 0 .65cqw #fff9,0 0 .45cqw #f6d28066,0 .25cqw .65cqw #000b;transition:opacity .25s linear}
 .rotating-ball .guest-name{z-index:2;top:auto;bottom:5%;left:50%;max-width:85%;min-width:55%;padding:.05em .35em;border-radius:99px;background:#100e0ded;border:1px solid #d5ad5dba;font-size:clamp(7px,1.05cqw,20px);line-height:1.15;text-align:center;box-shadow:0 1px 3px #000;color:#fff4d7}
+
+/* Premium glass: a transparent shell, inset circular media, and a distinct name plaque. */
+.wish-gpu{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#ornaments{z-index:2}#stage footer{z-index:3}#spotlight{z-index:4}
+.rotating-ball{left:0;top:0;transform-origin:0 0;transition:none;animation:none;visibility:visible;opacity:1;will-change:transform;isolation:isolate;border:1px solid #fff4d8c0;overflow:visible;
+ background:radial-gradient(ellipse at 30% 20%,#ffffff48,transparent 36%),radial-gradient(ellipse at 78% 78%,#f4cb7540,transparent 31%),radial-gradient(circle,#d2e8de0c 54%,#b4d7c52a 72%,#ffffff7a 98%);
+ box-shadow:inset 0 0 .45cqw #fff9,inset 0 -.3cqw .65cqw #b9853b6b,0 .16cqw .55cqw #0009,0 0 .32cqw #ffe3a63b}
+.rotating-ball:before{left:39%;top:-12%;width:22%;height:14%;border-radius:26% 26% 14% 14%;border:1px solid #e8c986;background:repeating-linear-gradient(90deg,transparent 0 12%,#593c233d 13% 17%),linear-gradient(90deg,#654322,#ffefbe 34%,#b98635 66%,#6b421e);box-shadow:0 -.48cqw 0 -.23cqw #ffe0a2}
+.rotating-ball:after{inset:1.2%;z-index:2;border:1px solid #fff6;border-radius:50%;background:radial-gradient(ellipse at 23% 17%,#fffdf3b8 0%,#ffffff3b 9%,transparent 23%),radial-gradient(ellipse at 82% 72%,#ffe4a980,transparent 23%),linear-gradient(137deg,#fff3 0%,transparent 29%,transparent 77%,#ffedbf29 97%);pointer-events:none}
+.rotating-ball img,.rotating-ball video{z-index:1;left:15%;top:12%;width:70%;height:70%;border:1px solid #fff2ca9c;box-shadow:0 .06cqw .3cqw #0008;object-fit:cover}
+.rotating-ball .playmark{z-index:3;right:13%;bottom:22%;font-size:clamp(7px,.9cqw,17px)}
+.rotating-ball .guest-name{z-index:3;top:auto;bottom:6%;left:50%;max-width:84%;min-width:50%;padding:.15em .38em;border-radius:999px;background:linear-gradient(#2c251de8,#0b0c0bef);border:1px solid #efcd838c;font-size:clamp(8px,1.15cqw,22px);font-weight:600;line-height:1.12;text-align:center;box-shadow:0 1px 3px #000b;color:#fff4d7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rotating-ball:first-child .guest-name{font-size:clamp(10px,1.55cqw,29px)}

@@ -8,15 +8,15 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const particles=[],snow=[];
  const ROTATION_MS=75000;
- let angle=.2,last=0,frame=0,items=[],w=0,h=0,stopped=false;
+ let angle=.2,last=0,frame=0,items=[],w=0,h=0,cssW=0,cssH=0,stopped=false;
  function point(t,a,r,d,kind,sprite,phase){return {x:r*Math.cos(a),z:r*Math.sin(a),y:H*(.155+.65*t),d,kind,sprite,phase};}
- for(let i=0;i<990;i++){
-  const t=Math.pow(rand(),.66),a=rand()*T,r=(2+33*t)*(.49+.52*rand()),v=rand();
+ for(let i=0;i<1280;i++){
+  const t=Math.pow(rand(),.66),a=rand()*T,r=(2+33*t)*(.63+.38*rand()),v=rand();
   const kind=v<.71?'green':v<.92?'gold':'red';
   const d=(kind==='green'?2.9:kind==='red'?1.5:2.1)*(.45+rand()*.95)*(.70+.55*t);
   particles.push(point(t,a,r,d,kind,Math.floor(rand()*16),rand()*T));
  }
- for(let i=0;i<510;i++){
+ for(let i=0;i<630;i++){
   const t=Math.pow(rand(),.8),a=rand()*T,r=(3+34*t)*(.86+.21*rand());
   particles.push(point(t,a,r,.15+rand()*.52,'light',0,rand()*T));
  }
@@ -46,27 +46,26 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
   return c;
  }
  const sprites={green:Array.from({length:16},(_,i)=>sprite('green',i)),red:Array.from({length:16},(_,i)=>sprite('red',i)),gold:[sprite('gold',0)],light:[sprite('light',0)]};
+ const gpuCanvas=document.createElement('canvas');gpuCanvas.className='wish-gpu';gpuCanvas.hidden=true;
+ canvas.insertAdjacentElement('afterend',gpuCanvas);
+ let gpu=null;try{gpu=window.createWishTreeGPU?.(gpuCanvas,particles)||null;}catch(e){console.warn('Wish tree GPU fallback',e);}
+ gpuCanvas.hidden=!gpu;
  function resize(){
   const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;
   // Bound rendering work on high-resolution LED outputs; keep native ratio.
-  const ratio=Math.min(devicePixelRatio||1,1200/r.width,1832/r.height);
+  cssW=r.width;cssH=r.height;
+  const ratio=Math.min(devicePixelRatio||1,(gpu?.available?1900:1200)/r.width,(gpu?.available?2900:1832)/r.height);
   w=canvas.width=Math.max(1,Math.round(r.width*ratio));h=canvas.height=Math.max(1,Math.round(r.height*ratio));
+  if(gpu){gpuCanvas.width=w;gpuCanvas.height=h;}
  }
  function visibleBalls(){
-  const sorted=items.map(({ball,slot})=>({ball,p:wishTreeProject(slot,angle)})).sort((a,b)=>b.p.z-a.p.z);
-  const accepted=[];
-  for(const entry of sorted){
-   const {ball,p}=entry;
-   let gap=1;
-   for(const q of accepted){
-    const ratio=Math.hypot(q.x-p.x,q.y-p.y)/((q.d+p.d)*.5);
-    gap=Math.min(gap,Math.max(0,Math.min(1,(ratio-1.10)/.32)));
-   }
-   const visibility=p.visibility*gap;
-   if(visibility>.01)accepted.push(p);
-   ball.style.left=p.x+'%';ball.style.top=p.y/H*100+'%';ball.style.width=p.d+'%';
-   ball.style.zIndex=String(100+Math.round(p.z));ball.style.opacity=String(visibility);
-   ball.style.visibility='visible';
+  const c=Math.cos(angle),s=Math.sin(angle);
+  for(const {ball,slot} of items){
+   const x=slot.x*c-slot.z*s,z=slot.x*s+slot.z*c,k=210/(210-z);
+   const px=(50+x*k)*cssW/100,py=(H*.48+(slot.y-H*.48)*k)*cssH/H;
+   // Only a composited transform changes each frame; no layout or fade toggles.
+   ball.style.transform='translate3d('+px+'px,'+py+'px,0) scale('+k+') translate(-50%,-50%)';
+   ball.style.zIndex=String(200+Math.round(z*4));
   }
  }
  // A double-sided, faceted five-point star in world coordinates.
@@ -111,6 +110,8 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
   for(const f of snow){g.fillStyle='#fff2d6';g.globalAlpha=.22+.3*Math.sin(f.phase+time*.0009)**2;g.fillRect(f.x+Math.sin(time*.0003+f.phase)*.7,(f.y+time*.001*f.s)%H,f.d,f.d);}
   g.globalAlpha=1;
   const trunk=g.createLinearGradient(46,0,54,0);trunk.addColorStop(0,'#2a1b10');trunk.addColorStop(.45,'#765031');trunk.addColorStop(1,'#2b1d11');g.fillStyle=trunk;g.fillRect(46.5,H*.77,7,H*.082);
+  if(gpu?.available){gpu.render(angle,time);}
+  else {
   const scene=particles.map(o=>({o,p:wishTreeProject(o,angle)})).sort((a,b)=>a.p.z-b.p.z);
   for(const {o,p} of scene){
    let d=p.d;
@@ -120,10 +121,11 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
    const sp=sprites[o.kind],idx=sp.length===1?0:o.sprite;
    g.drawImage(sp[idx],p.x-d/2,p.y-d/2,d,d);
   }
+  }
   g.globalAlpha=1;drawStar();visibleBalls();
  }
  // LED display rotates in a single direction; pointer gestures cannot reverse it.
  window.addEventListener('resize',resize);
  resize();frame=requestAnimationFrame(render);
- return {resize,update(list){items=list.map((ball,i)=>({ball,slot:slots[i]}));},pause(v){stopped=v;},destroy(){cancelAnimationFrame(frame);window.removeEventListener('resize',resize);}};
+ return {resize,update(list){items=list.map((ball,i)=>({ball,slot:slots[i]}));for(const {ball,slot} of items){ball.style.left='0';ball.style.top='0';ball.style.width=slot.d+'%';ball.style.opacity='1';ball.style.visibility='visible';}},pause(v){stopped=v;},destroy(){cancelAnimationFrame(frame);window.removeEventListener('resize',resize);gpu?.destroy();gpuCanvas.remove();}};
 };

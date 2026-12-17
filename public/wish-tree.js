@@ -23,7 +23,7 @@ function makeBall(p,large=false){
  b.title=p.name;return b;
 }
 let scene=null;
-let balls=new Map(),playing=null;
+let balls=new Map(),playing=null,pageStarted=0;
 function stopClip(){if(!playing)return;const {video,img}=playing;video.pause();video.removeAttribute('src');video.load();video.remove();if(img)img.hidden=false;playing=null;}
 function renderScreen(s){
  $('screen').hidden=false;$('interface').hidden=true;
@@ -31,7 +31,7 @@ function renderScreen(s){
  $('qr').hidden=!s.enabled;
  $('count').textContent=s.enabled?s.items.length+' поздравлений':'Приём поздравлений закрыт';
  if(!scene){scene=createWishTreeScene($('pine'),$('ornaments'),slots);page=-1;}
- const pages=Math.max(1,Math.ceil(s.items.length/slots.length)),p=Math.floor(Date.now()/90000)%pages;
+ const pages=Math.max(1,Math.ceil(s.items.length/slots.length));let p=page<0?0:Math.min(page,pages-1);if(page<0||p!==page)pageStarted=performance.now();else if(pages>1&&performance.now()-pageStarted>=75000){p=(p+1)%pages;pageStarted=performance.now();}
  if(page!==p||revision!==s.revision){
   stopClip();page=p;revision=s.revision;
   const items=s.items.slice(p*slots.length,(p+1)*slots.length),wanted=new Set(items.map(x=>x.id));
@@ -65,7 +65,7 @@ async function refresh(){if(refreshing)return;refreshing=true;clearTimeout(timer
 function clearPreview(){const v=$('video');v.pause();v.removeAttribute('src');v.load();v.hidden=true;$('photo').removeAttribute('src');$('photo').hidden=true;if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';}
 function choose(input,other){clearPreview();other.value='';selected=input.files[0]||null;if(!selected)return;previewURL=URL.createObjectURL(selected);const el=selected.type.startsWith('video/')?$('video'):$('photo');el.src=previewURL;el.hidden=false;}
 $('file').onchange=()=>choose($('file'),$('camera'));$('camera').onchange=()=>choose($('camera'),$('file'));
-async function poster(el){const w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight;if(!w||!h)throw Error('Дождись предпросмотра');const n=Math.min(w,h),c=document.createElement('canvas');c.width=c.height=480;c.getContext('2d').drawImage(el,(w-n)/2,(h-n)/2,n,n,0,0,480,480);const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.84));if(!blob)throw Error('Не удалось обработать файл');return blob;}
+async function poster(el){const w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight;if(!w||!h)throw Error('Дождись предпросмотра');const n=Math.min(w,h),c=document.createElement('canvas');const size=Math.min(720,n);c.width=c.height=size;c.getContext('2d').drawImage(el,(w-n)/2,(h-n)/2,n,n,0,0,size,size);const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));if(!blob)throw Error('Не удалось обработать файл');return blob;}
 $('join').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;$('submit').disabled=true;try{
  const form=new FormData(e.target);
  if(selected){

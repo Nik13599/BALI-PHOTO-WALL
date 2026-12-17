@@ -35,7 +35,7 @@ export function attachWishTree({app,db,adminAuth,screenAuth,requireAction,asyncR
     const raw=req.files?.video?.[0]?.buffer||null,kind=raw&&mime(raw);
     if(raw&&!kind)return fail(res,'Поддерживаются MP4 и WebM');
     let poster=null;const photo=req.files?.poster?.[0]?.buffer;
-    if(photo){if(photo.length>2*1024*1024)return fail(res,'Фото до 2 МБ');try{const img=sharp(photo,{limitInputPixels:24000000});if(!['jpeg','png','webp'].includes((await img.metadata()).format))throw Error();poster=await img.rotate().resize(360,360).webp({quality:82}).toBuffer();}catch{return fail(res,'Выбери другое фото');}}
+    if(photo){if(photo.length>2*1024*1024)return fail(res,'Фото до 2 МБ');try{const img=sharp(photo,{limitInputPixels:24000000});if(!['jpeg','png','webp'].includes((await img.metadata()).format))throw Error();poster=await img.rotate().resize(720,720,{fit:'cover',withoutEnlargement:true}).webp({quality:90}).toBuffer();}catch{return fail(res,'Выбери другое фото');}}
     if(!poster&&!wish)return fail(res,'Добавь фото, видео или пожелание');
     if(raw&&!poster)return fail(res,'Не удалось получить кадр видео');
     if(!enabled())return fail(res,'Приём закрыт');
