@@ -6,7 +6,7 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
  const g=canvas.getContext('2d',{alpha:false});
  let seed=8916;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- const particles=[],snow=[],foregroundSnow=[];
+ const particles=[],snow=[],foregroundSnow=[],glitterSeeds=wishTreeGlitter.seeds();
  let elapsed=0,last=null,frame=0,items=[],w=0,h=0,cssW=0,cssH=0,stopped=false;
  function point(t,a,r,d,kind,sprite,phase){return {x:r*Math.cos(a),z:r*Math.sin(a),y:H*(.155+.65*t),d,kind,sprite,phase};}
  const decorations=wishTreeDecorations();
@@ -35,6 +35,33 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
  }
  const flakes=[];for(let i=0;i<4;i++){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.translate(64,64);x.strokeStyle='#e7f6ff';x.lineWidth=1.6;x.lineCap='round';for(let j=0;j<6;j++){x.save();x.rotate(j*T/6);x.beginPath();x.moveTo(0,0);x.lineTo(0,-52);for(const n of [17,31,42]){const k=(i%2?10:13)*(1-n/85);x.moveTo(0,-n);x.lineTo(-k,-n-8);x.moveTo(0,-n);x.lineTo(k,-n-8);}x.stroke();x.restore();}flakes.push(c);}
  const lightSprite=sprite('light',0);
+ function glitterSprite(glint){
+  const c=document.createElement('canvas');c.width=c.height=128;
+  const a=c.getContext('2d'),q=a.createRadialGradient(64,64,0,64,64,64);
+  for(const [x,color] of [[0,'#fffef2'],[.075,'#fff7c9'],[.16,'#ffde81'],[.28,'#ffb64391'],[.55,'#ee921c26'],[1,'#e7951600']])q.addColorStop(x,color);
+  a.fillStyle=q;a.fillRect(0,0,128,128);
+  if(glint){
+   a.translate(64,64);
+   const rays=a.createRadialGradient(0,0,1,0,0,62);
+   rays.addColorStop(0,'#fffef2');rays.addColorStop(.28,'#fff1c6');rays.addColorStop(.67,'#ffc25b99');rays.addColorStop(1,'#fdb13a00');
+   a.fillStyle=rays;a.beginPath();
+   for(let i=0;i<8;i++){const angle=i*Math.PI/4,length=i%2?7:(i%4===0?47:60);const x=Math.cos(angle)*length,y=Math.sin(angle)*length;if(i===0)a.moveTo(x,y);else a.lineTo(x,y);}
+   a.closePath();a.fill();
+  }
+  return c;
+ }
+ const goldSprites={dot:glitterSprite(false),glint:glitterSprite(true)};
+ function drawGlitter(ctx,list){
+  // Cached soft-focus sprites permit hundreds of sparkling lights with no
+  // per-particle gradients, filters, DOM elements or large texture uploads.
+  ctx.save();ctx.globalCompositeOperation='lighter';
+  for(const o of list){
+   if(o.alpha<.015)continue;
+   const p=wishTreeProject(o,0),d=p.d*(o.sprite==='glint'?1.65:1);
+   ctx.globalAlpha=o.alpha;ctx.drawImage(goldSprites[o.sprite],p.x-d/2,p.y-d/2,d,d);
+  }
+  ctx.restore();ctx.globalAlpha=1;
+ }
  const gpuCanvas=document.createElement('canvas');gpuCanvas.className='wish-gpu';gpuCanvas.hidden=true;
  canvas.insertAdjacentElement('afterend',gpuCanvas);
  let gpu=null;try{gpu=window.createWishTreeGPU?.(gpuCanvas,particles)||null;}catch(e){console.warn('Wish tree GPU fallback',e);}
@@ -120,9 +147,11 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
   if(stopped||!w||!h||document.hidden){last=time;return;}
   if(last!==null)elapsed+=Math.max(0,time-last);last=time;
   g.setTransform(w/W,0,0,h/H,0,0);
-  g.fillStyle='#030504';g.fillRect(0,0,W,H);
-  const ambient=g.createRadialGradient(50,H*.5,1,50,H*.5,70);ambient.addColorStop(0,'#21160f');ambient.addColorStop(.6,'#0e090c');ambient.addColorStop(1,'#030304');g.fillStyle=ambient;g.fillRect(0,0,W,H);
+  g.fillStyle='#030708';g.fillRect(0,0,W,H);
+  const ambient=g.createRadialGradient(50,H*.46,1,50,H*.46,76);ambient.addColorStop(0,'#25301c');ambient.addColorStop(.34,'#13271f');ambient.addColorStop(.72,'#071311');ambient.addColorStop(1,'#030608');g.fillStyle=ambient;g.fillRect(0,0,W,H);
+  const halo=g.createRadialGradient(50,H*.46,0,50,H*.46,45);halo.addColorStop(0,'#ffbb3c12');halo.addColorStop(.55,'#ffc45c08');halo.addColorStop(1,'#ffba3600');g.fillStyle=halo;g.fillRect(0,0,W,H);
   drawSnow(g,snow,time,false);
+  const gold=wishTreeGlitter.frame(glitterSeeds,elapsed);drawGlitter(g,gold.rear);
   g.globalAlpha=1;
   const core=wishTreeCoreAngle(elapsed);
   if(gpu?.available){try{gpu.render(core,time,wishTreeStarAngle(elapsed));}catch(e){console.warn('Wish tree GPU runtime fallback',e);gpu.destroy();gpu=null;gpuCanvas.hidden=true;}}
@@ -136,7 +165,7 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
   }
   }
   g.globalAlpha=1;drawStarGlow(time);if(!gpu?.available)drawStar(wishTreeStarAngle(elapsed));positionDecorations(core);visibleBalls();
-  if(fg){fg.setTransform(w/W,0,0,h/H,0,0);fg.clearRect(0,0,W,H);drawSnow(fg,foregroundSnow,time,true);}
+  if(fg){fg.setTransform(w/W,0,0,h/H,0,0);fg.clearRect(0,0,W,H);drawGlitter(fg,gold.front);drawSnow(fg,foregroundSnow,time,true);}
  }
  // The tree, guest ornaments and star revolve independently in one direction.
  window.addEventListener('resize',resize);

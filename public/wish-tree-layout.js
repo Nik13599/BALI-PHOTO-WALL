@@ -1,5 +1,5 @@
 (function(root){
- const TAU=Math.PI*2,H=290/190*100,ORBIT_MS=45000;
+ const TAU=Math.PI*2,H=290/190*100,ORBIT_MS=24000;
  // Independent, complete, one-way revolutions; never ping-pong.
  function orbitAngle(elapsed){return .2+TAU*((Math.max(0,elapsed)%ORBIT_MS)/ORBIT_MS);}
  function coreAngle(elapsed){return orbitAngle(elapsed/2);}

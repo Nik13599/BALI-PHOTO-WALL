@@ -26,6 +26,7 @@ test('long guest names remain complete without enlarging any sphere',()=>{
 });
 
 import '../public/wish-tree-shapes.js';
+import '../public/wish-tree-glitter.js';
 test('every guest completes a full one-way orbit behind a slower rotating, color-balanced tree',()=>{
  const root=globalThis,slots=root.wishTreeSlots(),decor=root.wishTreeDecorations();
  const time=root.wishTreeOrbitMs,angle=root.wishTreeOrbitAngle;
