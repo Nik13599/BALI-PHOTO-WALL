@@ -1,5 +1,8 @@
 (function(root){
- const TAU=Math.PI*2,H=290/190*100;
+ const TAU=Math.PI*2,H=290/190*100,ORBIT_MS=45000;
+ // A complete, one-way revolution around a stationary tree; never ping-pong.
+ function orbitAngle(elapsed){return .2+TAU*((Math.max(0,elapsed)%ORBIT_MS)/ORBIT_MS);}
+ function depthOrder(z){return 10000+Math.round(z*100);}
  function point(t,a,hero=false){
   const R=5+32*t,d=8.6;
   return {t,a,x:R*Math.cos(a),z:R*Math.sin(a),y:H*(.195+.60*t),d,maxD:d,hero};
@@ -53,5 +56,5 @@
   const maxFontHeight=Math.max(.5,(width*d*.0026-padding)/(1.14*lines.length));
   return {d,lines,font:Math.max(.5,Math.min(font,maxFontWidth,maxFontHeight))};
  }
- root.wishTreeSlots=slots;root.wishTreeProject=project;root.wishTreeClearance=clearance;root.wishTreeFitName=fitName;
+ root.wishTreeOrbitAngle=orbitAngle;root.wishTreeDepthOrder=depthOrder;root.wishTreeOrbitMs=ORBIT_MS;root.wishTreeSlots=slots;root.wishTreeProject=project;root.wishTreeClearance=clearance;root.wishTreeFitName=fitName;
 })(typeof window==='undefined'?globalThis:window);

@@ -24,3 +24,49 @@ test('long guest names remain complete without enlarging any sphere',()=>{
  }
  assert.equal(globalThis.wishTreeFitName(upper,samples[1],760,measure).d,upper.d);
 });
+
+import '../public/wish-tree-shapes.js';
+test('every guest completes a full one-way orbit behind a fixed, color-balanced tree',()=>{
+ const root=globalThis,slots=root.wishTreeSlots(),decor=root.wishTreeDecorations();
+ const time=root.wishTreeOrbitMs,angle=root.wishTreeOrbitAngle;
+ assert.equal(decor.length,350);
+ for(const color of ['gold','silver','burgundy','emerald','pearl'])assert.equal(decor.filter(d=>d.kind===color).length,70);
+ const fixed=decor.map(d=>root.wishTreeProject(d,.2));
+ for(const slot of slots){
+  const first=root.wishTreeProject(slot,angle(0)),half=root.wishTreeProject(slot,angle(time/2)),end=root.wishTreeProject(slot,angle(time));
+  assert.deepEqual(first,end);assert.ok(Math.abs(first.z+half.z)<1e-8);
+  let covered=false,front=false;
+  for(let i=0;i<120;i++){
+   const a=angle(i*time/120),b=angle((i+1)*time/120);
+   const p=root.wishTreeProject(slot,a);
+   assert.ok(Math.sin(b-a)>0,'phase must only advance');
+   assert.ok(Math.abs(Math.hypot((p.x-50)/p.k,p.z)-Math.hypot(slot.x,slot.z))<1e-8);
+   assert.equal(p.visibility,1);
+   if(p.z<0&&fixed.some(d=>root.wishTreeDepthOrder(d.z)>root.wishTreeDepthOrder(p.z)&&Math.hypot(p.x-d.x,p.y-d.y)<(p.d+d.d)/2))covered=true;
+   if(p.z>0&&fixed.some(d=>root.wishTreeDepthOrder(d.z)<root.wishTreeDepthOrder(p.z)&&Math.hypot(p.x-d.x,p.y-d.y)<(p.d+d.d)/2))front=true;
+  }
+  assert.ok(covered,'guest must pass behind a decorative ball');
+  assert.ok(front,'guest must pass in front of a decorative ball');
+ }
+});
+
+test('renderer leaves decoration transforms untouched and keeps surviving guests in their orbit slots',async()=>{
+ const root=globalThis,keys=['window','document','devicePixelRatio','requestAnimationFrame','cancelAnimationFrame','addEventListener','removeEventListener','wishTreeOrnamentSprite','createWishTreeScene'];
+ const before=new Map(keys.map(k=>[k,Object.getOwnPropertyDescriptor(root,k)]));
+ let callback;
+ const gradient={addColorStop(){}};
+ const ctx=new Proxy({}, {get(target,key){if(key in target)return target[key];if(key==='createRadialGradient'||key==='createLinearGradient')return ()=>gradient;return ()=>{};}});
+ const node=()=>({style:{},hidden:false,children:[],classList:{toggle(){}},getBoundingClientRect:()=>({width:760,height:1160}),getContext:()=>ctx,setAttribute(){},append(child){this.children.push(child);},insertAdjacentElement(){},querySelector(){return null;},remove(){}});
+ try{
+  Object.assign(root,{window:root,document:{hidden:false,createElement:node},devicePixelRatio:1,requestAnimationFrame:cb=>(callback=cb,1),cancelAnimationFrame(){},addEventListener(){},removeEventListener(){},wishTreeOrnamentSprite:()=>''});
+  await import('../public/wish-tree-scene.js');
+  const ornaments=node(),canvas=node(),scene=root.createWishTreeScene(canvas,ornaments,root.wishTreeSlots());
+  const a=node(),b=node();scene.update([a,b]);callback(0);
+  const fixed=ornaments.children.map(el=>[el.style.transform,el.style.zIndex,el.hidden]);
+  const start=[a.style.transform,a.style.zIndex,b.style.transform,b.style.zIndex];
+  callback(root.wishTreeOrbitMs/2);assert.notEqual(b.style.transform,start[2]);assert.equal(Math.sign(Number(b.style.zIndex)-10000),-Math.sign(Number(start[3])-10000));
+  assert.deepEqual(ornaments.children.map(el=>[el.style.transform,el.style.zIndex,el.hidden]),fixed);
+  callback(root.wishTreeOrbitMs);assert.deepEqual([a.style.transform,a.style.zIndex,b.style.transform,b.style.zIndex],start);
+  scene.update([b]);assert.equal(b.style.transform,start[2]);assert.equal(b.style.zIndex,start[3]);scene.destroy();
+ }finally{for(const [k,d] of before)if(d)Object.defineProperty(root,k,d);else delete root[k];}
+});

@@ -7,8 +7,8 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
  let seed=8916;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const particles=[],snow=[];
- const ROTATION_MS=75000;
- let angle=.2,last=0,frame=0,items=[],w=0,h=0,cssW=0,cssH=0,stopped=false;
+ const TREE_ANGLE=.2; // The star, lights and every colored ornament stay fixed.
+ let elapsed=0,last=null,frame=0,items=[],w=0,h=0,cssW=0,cssH=0,stopped=false;
  function point(t,a,r,d,kind,sprite,phase){return {x:r*Math.cos(a),z:r*Math.sin(a),y:H*(.155+.65*t),d,kind,sprite,phase};}
  const decorations=wishTreeDecorations();
  const atlas=new Map(),decorNodes=decorations.map(slot=>{
@@ -47,7 +47,7 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
   w=canvas.width=Math.max(1,Math.round(r.width*ratio));h=canvas.height=Math.max(1,Math.round(r.height*ratio));
   if(gpu){gpuCanvas.width=w;gpuCanvas.height=h;}
   if(gpu?.available){const bgScale=Math.min(ratio,1200/r.width,1832/r.height);w=canvas.width=Math.max(1,Math.round(r.width*bgScale));h=canvas.height=Math.max(1,Math.round(r.height*bgScale));}
-  fitBalls();
+  positionDecorations();fitBalls();
  }
  const nameMeasure=document.createElement('canvas').getContext('2d');
  function fitBalls(){
@@ -65,28 +65,36 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
    label.replaceChildren(...rows);
   }
  }
+ function positionDecorations(){
+  // All 350 decorative baubles stay in the shared depth stack, including the
+  // ones that can cover a guest on the far side of the tree.
+  for(const {el,slot} of decorNodes){
+   const p=wishTreeProject(slot,TREE_ANGLE),px=p.x*cssW/100,py=p.y*cssH/H;
+   el.style.width=(p.d/0.765625)+'%';
+   el.style.transform='translate('+px+'px,'+py+'px) translate(-50%,-55.86%)';
+   el.style.zIndex=String(wishTreeDepthOrder(p.z));
+  }
+ }
  function visibleBalls(){
-  // Shared stacking context: decorative and guest ornaments use the same depth order.
-  for(const {el,slot} of decorNodes){if(el.hidden)continue;const p=wishTreeProject(slot,angle),px=p.x*cssW/100,py=p.y*cssH/H;el.style.width=(p.d/0.765625)+'%';el.style.transform='translate3d('+px+'px,'+py+'px,0) translate(-50%,-55.86%)';el.style.zIndex=String(1000+Math.round(p.z*20));}
-  const c=Math.cos(angle),s=Math.sin(angle);
+  const orbit=wishTreeOrbitAngle(elapsed);
   for(const {ball,slot} of items){
-   const x=slot.x*c-slot.z*s,z=slot.x*s+slot.z*c,k=210/(210-z);
-   const px=(50+x*k)*cssW/100,py=(H*.48+(slot.y-H*.48)*k)*cssH/H;
-   // Only a composited transform changes each frame; no layout or fade toggles.
+   const p=wishTreeProject(slot,orbit),px=p.x*cssW/100,py=p.y*cssH/H;
+   // Real horizontal x/z orbit, with perspective and a unified depth stack.
+   // Rear photos are covered by intervening decorations, not faded or swapped.
    ball.style.transform='translate3d('+px+'px,'+py+'px,0) translate(-50%,-50%)';
-   ball.style.zIndex=String(1000+Math.round(z*20));
+   ball.style.zIndex=String(wishTreeDepthOrder(p.z));
   }
  }
  // The perforated star uses matching 3D geometry in both rendering paths.
  const starY=H*.103,starLoops=window.wishTreeStarLoops,starZ=window.wishTreeStarThickness;
- function drawStarGlow(){
+ function drawStarGlow(time){
   const glow=g.createRadialGradient(50,starY,0,50,starY,18);glow.addColorStop(0,'#ffb73c20');glow.addColorStop(.38,'#ffbc372d');glow.addColorStop(1,'#ffb83500');g.fillStyle=glow;g.fillRect(32,starY-18,36,36);
   // Light rays radiate around the silhouette without filling the letter openings.
-  const a=.12+.08*Math.sin(angle*5)**2;g.save();g.translate(50,starY);g.globalAlpha=a;for(let i=0;i<8;i++){g.rotate(T/8);const q=g.createLinearGradient(0,0,0,-13);q.addColorStop(0,'#ffe9ae00');q.addColorStop(.42,'#ffdb7db0');q.addColorStop(1,'#ffcb5400');g.fillStyle=q;g.beginPath();g.moveTo(-.12,-4);g.lineTo(.12,-4);g.lineTo(0,-13);g.fill();}g.restore();
+  const a=.12+.08*Math.sin(time*.0012)**2;g.save();g.translate(50,starY);g.globalAlpha=a;for(let i=0;i<8;i++){g.rotate(T/8);const q=g.createLinearGradient(0,0,0,-13);q.addColorStop(0,'#ffe9ae00');q.addColorStop(.42,'#ffdb7db0');q.addColorStop(1,'#ffcb5400');g.fillStyle=q;g.beginPath();g.moveTo(-.12,-4);g.lineTo(.12,-4);g.lineTo(0,-13);g.fill();}g.restore();
  }
  function drawStar(){
-  const project=(p,z)=>wishTreeProject({x:p[0],y:p[1]+starY,z,d:0},angle);
-  const c=Math.cos(angle),s=Math.sin(angle),far=c>=0?-starZ:starZ,near=-far;
+  const project=(p,z)=>wishTreeProject({x:p[0],y:p[1]+starY,z,d:0},TREE_ANGLE);
+  const c=Math.cos(TREE_ANGLE),s=Math.sin(TREE_ANGLE),far=c>=0?-starZ:starZ,near=-far;
   function face(z){g.beginPath();for(const poly of starLoops){poly.forEach((v,i)=>{const p=project(v,z);if(i===0)g.moveTo(p.x,p.y);else g.lineTo(p.x,p.y);});g.closePath();}const q=g.createLinearGradient(43,starY-6,57,starY+6);q.addColorStop(0,'#fff5b9');q.addColorStop(.26,'#d99520');q.addColorStop(.52,'#ffe3a1');q.addColorStop(.77,'#8b4e0d');q.addColorStop(1,'#f9d171');g.fillStyle=q;g.fill('evenodd');}
   face(far);
   const walls=[];for(const poly of starLoops)for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],p=[project(a,far),project(b,far),project(b,near),project(a,near)];walls.push({p,z:p.reduce((n,q)=>n+q.z,0)/4,light:.3+.6*Math.abs((b[1]-a[1])*s/(Math.hypot(b[0]-a[0],b[1]-a[1])||1))});}
@@ -96,15 +104,15 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
  function render(time){
   frame=requestAnimationFrame(render);
   if(stopped||!w||!h||document.hidden){last=time;return;}
-  if(last)angle=(angle+Math.max(0,Math.min(100,time-last))*T/ROTATION_MS)%T;last=time;
+  if(last!==null)elapsed+=Math.max(0,time-last);last=time;
   g.setTransform(w/W,0,0,h/H,0,0);
   g.fillStyle='#030504';g.fillRect(0,0,W,H);
   const ambient=g.createRadialGradient(50,H*.5,1,50,H*.5,70);ambient.addColorStop(0,'#21160f');ambient.addColorStop(.6,'#0e090c');ambient.addColorStop(1,'#030304');g.fillStyle=ambient;g.fillRect(0,0,W,H);
   for(const f of snow){const x=f.x+Math.sin(time*.0003+f.phase)*1.6,y=(f.y+time*.001*f.s)%H;g.globalAlpha=f.flake?.24+.31*Math.sin(f.phase+time*.0005)**2:.20+.43*Math.sin(f.phase+time*.0009)**2;if(f.flake){g.save();g.translate(x,y);g.rotate(f.phase+time*.00012);g.drawImage(flakes[Math.floor(f.phase)%flakes.length],-f.d/2,-f.d/2,f.d,f.d);g.restore();}else{g.fillStyle='#fff2d6';g.beginPath();g.arc(x,y,f.d/2,0,T);g.fill();}}
   g.globalAlpha=1;
-  if(gpu?.available){try{gpu.render(angle,time);}catch(e){console.warn('Wish tree GPU runtime fallback',e);gpu.destroy();gpu=null;gpuCanvas.hidden=true;}}
+  if(gpu?.available){try{gpu.render(TREE_ANGLE,time);}catch(e){console.warn('Wish tree GPU runtime fallback',e);gpu.destroy();gpu=null;gpuCanvas.hidden=true;}}
   else {
-  const scene=particles.map(o=>({o,p:wishTreeProject(o,angle)})).sort((a,b)=>a.p.z-b.p.z);
+  const scene=particles.map(o=>({o,p:wishTreeProject(o,TREE_ANGLE)})).sort((a,b)=>a.p.z-b.p.z);
   for(const {o,p} of scene){
    let d=p.d;
    if(o.kind==='light'){d*=6;g.globalAlpha=.5+.5*Math.sin(time*.003+o.phase)**2;}
@@ -112,10 +120,10 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
    g.drawImage(lightSprite,p.x-d/2,p.y-d/2,d,d);
   }
   }
-  g.globalAlpha=1;drawStarGlow();if(!gpu?.available)drawStar();visibleBalls();
+  g.globalAlpha=1;drawStarGlow(time);if(!gpu?.available)drawStar();visibleBalls();
  }
- // LED display rotates in a single direction; pointer gestures cannot reverse it.
+ // Only guest ornaments orbit, continuously in one direction.
  window.addEventListener('resize',resize);
  resize();frame=requestAnimationFrame(render);
- return {resize,update(list){items=list.map((ball,i)=>({ball,slot:slots[i]}));for(const {ball,slot} of items){ball.style.left='0';ball.style.top='0';ball.style.width=slot.d+'%';ball.style.opacity='1';ball.style.visibility='visible';}const visible=wishTreeVisibleDecorations(decorations,items.map(({slot})=>slot));for(const {el,slot} of decorNodes)el.hidden=!visible.has(slot);fitBalls();},pause(v){stopped=v;},destroy(){cancelAnimationFrame(frame);window.removeEventListener('resize',resize);gpu?.destroy();gpuCanvas.remove();for(const {el} of decorNodes)el.remove();}};
+ return {resize,update(list){const existing=new Map(items.map(({ball,slot})=>[ball,slot]));const occupied=new Set(list.map(ball=>existing.get(ball)).filter(Boolean));items=list.map(ball=>{let slot=existing.get(ball);if(!slot){slot=slots.find(s=>!occupied.has(s));occupied.add(slot);}return {ball,slot};});for(const {ball,slot} of items){ball.style.left='0';ball.style.top='0';ball.style.width=slot.d+'%';ball.style.opacity='1';ball.style.visibility='visible';}fitBalls();visibleBalls();},pause(v){stopped=v;},destroy(){cancelAnimationFrame(frame);window.removeEventListener('resize',resize);gpu?.destroy();gpuCanvas.remove();for(const {el} of decorNodes)el.remove();}};
 };

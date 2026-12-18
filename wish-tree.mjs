@@ -6,8 +6,15 @@ import multer from 'multer';
 import {rateLimit} from 'express-rate-limit';
 
 export function attachWishTree({app,db,adminAuth,screenAuth,requireAction,asyncRoute,guestIdentity,ROOT,PUBLIC_URL}){
-  db.exec("CREATE TABLE IF NOT EXISTS wish_config(id INTEGER PRIMARY KEY CHECK(id=1),enabled INTEGER NOT NULL); INSERT OR IGNORE INTO wish_config VALUES(1,0); CREATE TABLE IF NOT EXISTS wish_items(id INTEGER PRIMARY KEY AUTOINCREMENT,guest TEXT NOT NULL,name TEXT NOT NULL,wish TEXT NOT NULL,poster BLOB,video BLOB,mime TEXT,status TEXT NOT NULL); CREATE INDEX IF NOT EXISTS wish_guest ON wish_items(guest);");
+  db.exec("CREATE TABLE IF NOT EXISTS wish_config(id INTEGER PRIMARY KEY CHECK(id=1),enabled INTEGER NOT NULL); INSERT OR IGNORE INTO wish_config VALUES(1,1); CREATE TABLE IF NOT EXISTS wish_items(id INTEGER PRIMARY KEY AUTOINCREMENT,guest TEXT NOT NULL,name TEXT NOT NULL,wish TEXT NOT NULL,poster BLOB,video BLOB,mime TEXT,status TEXT NOT NULL); CREATE INDEX IF NOT EXISTS wish_guest ON wish_items(guest);");
   const sql=s=>db.prepare(s);
+  // One-time upgrade: make intake available without a moderator and publish
+  // the existing pending queue. Already removed items remain removed.
+  db.exec('CREATE TABLE IF NOT EXISTS wish_migrations(name TEXT PRIMARY KEY)');
+  db.transaction(()=>{
+    const applied=sql("INSERT OR IGNORE INTO wish_migrations(name) VALUES('auto-publish-v1')").run();
+    if(applied.changes){sql('UPDATE wish_config SET enabled=1 WHERE id=1').run();sql("UPDATE wish_items SET status='ok' WHERE status='pending'").run();}
+  })();
   const enabled=()=>!!sql('SELECT enabled FROM wish_config').get().enabled;
   const clean=(v,n)=>typeof v==='string'?Array.from(v.replace(/[\p{C}]/gu,' ').trim()).slice(0,n).join(''):'';
   const fail=(res,error,status=400)=>res.status(status).json({error});
@@ -21,9 +28,10 @@ export function attachWishTree({app,db,adminAuth,screenAuth,requireAction,asyncR
   app.get('/api/admin/wish-tree',adminAuth,(req,res)=>res.json({enabled:enabled(),revision,items:req.query.revision===revision?undefined:sql(select+" WHERE status!='no' ORDER BY id DESC").all()}));
   const MAX=8*1024*1024,MAX_TOTAL=512*1024*1024;
   const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:MAX,files:2,fields:4,fieldSize:1024}}).fields([{name:'poster',maxCount:1},{name:'video',maxCount:1}]);
-  const limit=rateLimit({windowMs:60000,limit:120,message:{error:'Повтори позже'}});
+  // Shared venue Wi-Fi may put many different guests behind the same IP.
+  const limit=rateLimit({windowMs:60000,limit:240,message:{error:'Повтори позже'}});
   let active=0;
-  function slot(req,res,next){if(active>=3)return fail(res,'Много загрузок, повтори позже',503);active++;let released=false;const release=()=>{if(!released){released=true;active--}};res.once('finish',release);res.once('close',release);next();}
+  function slot(req,res,next){if(active>=6){res.set('Retry-After','1');return fail(res,'Много загрузок, повтори позже',503);}active++;let released=false;const release=()=>{if(!released){released=true;active--}};res.once('finish',release);res.once('close',release);next();}
   function mime(b){if(b.length>=12&&b.toString('ascii',4,8)==='ftyp')return 'video/mp4';if(b.length>=4&&b.subarray(0,4).equals(Buffer.from([26,69,223,163])))return 'video/webm';return null;}
   app.post('/api/wish-tree/join',requireAction,limit,slot,(req,res,next)=>{
     if(!enabled())return fail(res,'Приём закрыт');
@@ -35,15 +43,15 @@ export function attachWishTree({app,db,adminAuth,screenAuth,requireAction,asyncR
     const raw=req.files?.video?.[0]?.buffer||null,kind=raw&&mime(raw);
     if(raw&&!kind)return fail(res,'Поддерживаются MP4 и WebM');
     let poster=null;const photo=req.files?.poster?.[0]?.buffer;
-    if(photo){if(photo.length>2*1024*1024)return fail(res,'Фото до 2 МБ');try{const img=sharp(photo,{limitInputPixels:24000000});if(!['jpeg','png','webp'].includes((await img.metadata()).format))throw Error();poster=await img.rotate().resize(720,720,{fit:'cover',withoutEnlargement:true}).webp({quality:90}).toBuffer();}catch{return fail(res,'Выбери другое фото');}}
+    if(photo){if(photo.length>2*1024*1024)return fail(res,'Фото до 2 МБ');try{const img=sharp(photo,{limitInputPixels:24000000});if(!['jpeg','png','webp'].includes((await img.metadata()).format))throw Error();poster=await img.rotate().resize(720,720,{fit:'cover',withoutEnlargement:true}).webp({quality:86,effort:2}).toBuffer();}catch{return fail(res,'Выбери другое фото');}}
     if(!poster&&!wish)return fail(res,'Добавь фото, видео или пожелание');
     if(raw&&!poster)return fail(res,'Не удалось получить кадр видео');
     if(!enabled())return fail(res,'Приём закрыт');
     if(sql("SELECT 1 FROM wish_items WHERE guest=? AND status!='no'").get(guest))return fail(res,'Ты уже отправил поздравление');
     const total=sql('SELECT coalesce(sum(coalesce(length(video),0)+coalesce(length(poster),0)),0) AS n FROM wish_items').get().n;
     if(total+(raw?.length||0)+(poster?.length||0)>MAX_TOTAL)return fail(res,'Хранилище заполнено',507);
-    sql("INSERT INTO wish_items(guest,name,wish,poster,video,mime,status) VALUES(?,?,?,?,?,?,'pending')").run(guest,name||'Гость BALI',wish,poster,raw,kind);
-    changed();res.json({ok:true});
+    const inserted=sql("INSERT INTO wish_items(guest,name,wish,poster,video,mime,status) VALUES(?,?,?,?,?,?,'ok')").run(guest,name||'Гость BALI',wish,poster,raw,kind);
+    changed();res.json({ok:true,enabled:enabled(),me:{id:Number(inserted.lastInsertRowid),status:'ok'}});
   }));
   function media(req,res,admin,video){
     const row=sql('SELECT '+(video?'video AS content,mime':'poster AS content')+" FROM wish_items WHERE id=? AND (status='ok' OR status=?)").get(req.params.id,admin?'pending':'ok');
@@ -59,9 +67,9 @@ export function attachWishTree({app,db,adminAuth,screenAuth,requireAction,asyncR
     else if(action==='clear'){sql('DELETE FROM wish_items').run();focus=null;}
     else if(['approve','reject','focus'].includes(action)){
       if(!Number.isSafeInteger(id))return fail(res,'Неверный номер');
-      if(action==='approve')sql("UPDATE wish_items SET status='ok' WHERE id=? AND status='pending'").run(id);
+      if(action==='approve')return fail(res,'Поздравления публикуются автоматически');
       if(action==='reject'){sql("UPDATE wish_items SET status='no',name='',wish='',poster=NULL,video=NULL,mime=NULL WHERE id=?").run(id);if(focus?.id===id)focus=null;}
-      if(action==='focus'){if(!sql("SELECT id FROM wish_items WHERE id=? AND status='ok'").get(id))return fail(res,'Сначала одобри');focus={id,until:Date.now()+18000};}
+      if(action==='focus'){if(!sql("SELECT id FROM wish_items WHERE id=? AND status='ok'").get(id))return fail(res,'Поздравление не найдено');focus={id,until:Date.now()+18000};}
     }else return fail(res,'Неизвестная команда');
     changed();res.json({ok:true});
   });
