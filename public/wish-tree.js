@@ -105,7 +105,18 @@ $('adminSearch').oninput=()=>{adminPage=0;drawAdminQueue();};
 $('adminPrev').onclick=()=>{adminPage--;drawAdminQueue();};$('adminNext').onclick=()=>{adminPage++;drawAdminQueue();};
 $('adminDetailClose').onclick=closeAdminDetail;$('adminDetail').addEventListener('close',()=>$('adminDetailBody').replaceChildren());
 if(role==='admin')window.addEventListener('resize',drawAdminQueue);
-function renderGuest(s){$('guest').hidden=false;const joined=s.me&&s.me.status!=='no';$('join').hidden=!s.enabled||joined;$('guestStatus').textContent=joined?(s.me.status==='ok'?'Твой шар уже на ёлке!':'Поздравление отправлено'):!s.enabled?'Приём поздравлений пока закрыт':s.me?.status==='no'?'Попробуй отправить другой материал':'Добавь своё воспоминание на общую ёлку.';}
+const PHOTO_TYPES='image/jpeg,image/png,image/webp',MEDIA_TYPES=PHOTO_TYPES+',video/mp4,video/webm';
+function guestInputState(s){
+ const photosOnly=!!s.otherUsed;
+ $('file').accept=photosOnly?PHOTO_TYPES:MEDIA_TYPES;$('fileLabel').textContent=photosOnly?'Фотография':'Фото или видеокружок';
+ $('cameraLabel').hidden=$('videoNote').hidden=photosOnly;
+ $('file').disabled=busy;$('camera').disabled=busy||photosOnly;
+}
+function renderGuest(s){
+ $('guest').hidden=false;$('join').hidden=!s.enabled;guestInputState(s);
+ const n=s.photoCount||0;
+ $('guestStatus').textContent=!s.enabled?'Приём поздравлений пока закрыт':n?'Твоих фотошаров на ёлке: '+n+'. Можешь добавить ещё.':s.otherUsed?'Твой шар уже на ёлке! Добавь фотографию.':s.me?.status==='no'?'Можешь загрузить другую фотографию.':'Добавь своё воспоминание на общую ёлку. Фотографии можно добавлять снова и снова.';
+}
 async function refresh(){if(refreshing||(role==='guest'&&busy))return;refreshing=true;const observedMutation=guestMutation;clearTimeout(timer);try{const s=await req(api+(state.revision?'?revision='+encodeURIComponent(state.revision):''));if(role==='guest'&&observedMutation!==guestMutation)return;s.items??=state.items||[];state=s;if(role==='screen')renderScreen(s);else if(role==='admin')renderAdmin(s);else renderGuest(s);}catch(e){error(e)}finally{refreshing=false;if($('login').hidden)timer=setTimeout(refresh,role==='screen'?1000:role==='admin'?4000:8000);}}
 const cropApi=wishTreeCrop,cropCanvas=$('cropCanvas'),cropZoom=$('cropZoom'),cropCtx=cropCanvas.getContext('2d');
 const cropCenter={x:.5,y:.5},pointers=new Map();
@@ -151,6 +162,7 @@ function choose(input,other){
  if(busy)return;
  clearPreview();other.value='';selected=input.files[0]||null;$('error').textContent='';$('submit').disabled=false;
  if(!selected)return;
+ if(state.otherUsed&&selected.type.startsWith('video/')){selected=null;input.value='';error(Error('Добавь фотографию — шар с видео или пожеланием уже отправлен.'));return;}
  const file=selected;previewURL=URL.createObjectURL(file);
  if(file.type.startsWith('video/')){const v=$('video');v.src=previewURL;v.hidden=false;return;}
  const photo=$('photo');$('submit').disabled=true;
@@ -169,14 +181,20 @@ async function poster(el){
 }
 $('join').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;guestMutation++;$('file').disabled=$('camera').disabled=true;$('submit').disabled=true;$('submit').textContent='Загружаем…';try{
  const form=new FormData(e.target);
+ if(state.otherUsed&&(!selected||selected.type.startsWith('video/')))throw Error('Добавь фотографию — шар с видео или пожеланием уже отправлен.');
  if(selected){
   if(selected.type.startsWith('video/')){
    const v=$('video');if(selected.size>8*1024*1024)throw Error('Видео до 8 МБ');if(!Number.isFinite(v.duration)||v.duration>15.5||v.duration<=0)throw Error('Видео до 15 секунд');if(v.readyState<2)throw Error('Дождись предпросмотра видео');
    form.set('video',selected);form.set('poster',await poster(v),'frame.jpg');
   }else form.set('poster',await poster($('photo')),'photo.jpg');
  }
- const result=await req('/api/wish-tree/join',form);e.target.reset();selected=null;clearPreview();$('error').textContent='';state={...state,...result};renderGuest(state);
- }catch(e){error(e)}finally{busy=false;$('file').disabled=$('camera').disabled=false;$('submit').disabled=!!selected&&!selected.type.startsWith('video/')&&!crop;$('submit').textContent='Повесить шар';refresh();}};
+ const result=await req('/api/wish-tree/join',form);
+ // Retain the guest's name and visible consent; only reset the submitted
+ // media and wish. The form remains available for the next individual photo.
+ const name=String(form.get('name')||''),consent=form.get('consent')==='1';
+ e.target.reset();e.target.elements.namedItem('name').value=name;e.target.elements.namedItem('consent').checked=consent;
+ selected=null;clearPreview();$('error').textContent='';state={...state,...result};renderGuest(state);
+ }catch(e){error(e)}finally{busy=false;guestInputState(state);$('submit').disabled=!!selected&&!selected.type.startsWith('video/')&&!crop;$('submit').textContent='Повесить шар';refresh();}};
 $('admin').onclick=async e=>{const action=e.target.dataset.action;if(!action||busy)return;if(action==='clear'&&!confirm('Удалить все поздравления без возможности восстановления?'))return;if(action==='reject'&&!confirm('Удалить это поздравление с ёлки?'))return;busy=true;e.target.disabled=true;try{await req(api,{action,id:Number(e.target.dataset.id)});$('error').textContent='';refresh();}catch(e){error(e)}finally{busy=false;e.target.disabled=false;}};
 if(role==='screen'){$('screen').addEventListener('dblclick',()=>document.documentElement.requestFullscreen?.().catch(()=>{}));}
 refresh();

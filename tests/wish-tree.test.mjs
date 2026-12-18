@@ -28,22 +28,37 @@ test('wish tree: open initially, consent, immediate publication, protected media
  const previous=(await screen()).revision;
  const joined=await post('wish-tree/join',data());
  assert.equal(joined.status,200);const payload=await joined.json();
- assert.equal(payload.me.status,'ok');
- assert.equal((await post('wish-tree/join',data())).status,400);
- const updated=await screen();assert.equal(updated.items.length,1);assert.notEqual(updated.revision,previous);
- const me=(await (await get('wish-tree/state')).json()).me;assert.deepEqual(me,payload.me);
+ assert.equal(payload.me.status,'ok');assert.equal(payload.photoCount,1);assert.equal(payload.otherUsed,false);
+ // A single guest cookie can upload more than a complete display page.
+ const ids=[payload.me.id];
+ for(let i=1;i<45;i++){
+  const result=await post('wish-tree/join',data());assert.equal(result.status,200);
+  const next=await result.json();assert.equal(next.photoCount,i+1);assert.equal(next.otherUsed,false);ids.push(next.me.id);
+ }
+ assert.equal(new Set(ids).size,45);
+ const updated=await screen();assert.equal(updated.items.length,45);assert.notEqual(updated.revision,previous);
+ assert.deepEqual(updated.items.map(p=>p.id),ids);
+ const guest=await (await get('wish-tree/state')).json();
+ assert.equal(guest.photoCount,45);assert.equal(guest.me.id,ids.at(-1));assert.equal(guest.otherUsed,false);
+ const textOnly=()=>{const f=new FormData();f.set('consent','1');f.set('wish','С Новым годом!');return f};
+ const other=await post('wish-tree/join',textOnly());assert.equal(other.status,200);assert.equal((await other.json()).otherUsed,true);
+ assert.equal((await post('wish-tree/join',textOnly())).status,400);
+ const oneMore=await post('wish-tree/join',data());assert.equal(oneMore.status,200);const last=await oneMore.json();
+ assert.equal(last.photoCount,46);assert.equal(last.otherUsed,true);const me=last.me;
  assert.equal((await get('screen/wish-tree/photo/'+me.id)).status,401);
  assert.equal((await admin('approve',me.id)).status,400);
- assert.equal((await screen()).items[0].name,'Гость BALI');const adminItems=(await (await get('admin/wish-tree','admin')).json()).items;assert.equal(adminItems.length,1);assert.ok(Number.isInteger(adminItems[0].created_ms)&&adminItems[0].created_ms<=Date.now());
+ assert.equal((await screen()).items[0].name,'Гость BALI');const adminItems=(await (await get('admin/wish-tree','admin')).json()).items;assert.equal(adminItems.length,47);assert.ok(Number.isInteger(adminItems[0].created_ms)&&adminItems[0].created_ms<=Date.now());
  assert.equal((await get('screen/wish-tree/photo/'+me.id,'screen')).headers.get('content-type'),'image/webp');
  assert.equal((await admin('focus',me.id)).status,200);
  assert.equal((await screen()).focus.id,me.id);
  assert.equal((await admin('reject',me.id)).status,200);
- assert.equal((await screen()).items.length,0);
+ assert.equal((await screen()).items.length,46);
+ const afterRemoval=await (await get('wish-tree/state')).json();assert.equal(afterRemoval.photoCount,45);assert.equal(afterRemoval.otherUsed,true);
  assert.equal((await get('screen/wish-tree/photo/'+me.id,'screen')).status,404);
  assert.equal((await get('admin/wish-tree/photo/'+me.id,'admin')).status,404);
+ assert.equal((await get('screen/wish-tree/photo/'+ids[0],'screen')).status,200);
  assert.equal((await admin('clear')).status,200);
- assert.equal((await (await get('wish-tree/state')).json()).me,null);
+ const cleared=await (await get('wish-tree/state')).json();assert.equal(cleared.me,null);assert.equal(cleared.photoCount,0);assert.equal(cleared.otherUsed,false);
 });
 
 test('auto-publication upgrades an existing pending queue once without resurrecting rejected photos',()=>{

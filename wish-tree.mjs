@@ -25,7 +25,12 @@ export function attachWishTree({app,db,adminAuth,screenAuth,requireAction,asyncR
   let revision=randomUUID(),focus=null;
   const changed=()=>{revision=randomUUID()};
   for(const u of ['/wish-tree','/admin/wish-tree','/screen/wish-tree'])app.get(u,(_,res)=>res.set('Cache-Control','no-store').sendFile(path.join(ROOT,'public/wish-tree.html')));
-  app.get('/api/wish-tree/state',(req,res)=>res.json({enabled:enabled(),me:sql("SELECT id,status FROM wish_items WHERE guest=? ORDER BY id DESC LIMIT 1").get(guestIdentity(req,res))||null}));
+  function guestState(guest){
+    const counts=sql("SELECT count(CASE WHEN poster IS NOT NULL AND video IS NULL THEN 1 END) AS photoCount,count(CASE WHEN poster IS NULL OR video IS NOT NULL THEN 1 END) AS otherCount FROM wish_items WHERE guest=? AND status!='no'").get(guest);
+    const me=sql("SELECT id,status FROM wish_items WHERE guest=? ORDER BY id DESC LIMIT 1").get(guest)||null;
+    return {enabled:enabled(),me,photoCount:counts.photoCount,otherUsed:counts.otherCount>0};
+  }
+  app.get('/api/wish-tree/state',(req,res)=>res.json(guestState(guestIdentity(req,res))));
   app.get('/api/screen/wish-tree/qr',screenAuth,asyncRoute(async(_,res)=>res.type('svg').send(await QRCode.toString(PUBLIC_URL+'/wish-tree',{type:'svg',margin:3}))));
   app.get('/api/screen/wish-tree',screenAuth,(req,res)=>res.json({enabled:enabled(),revision,focus:focus?.until>Date.now()?focus:null,items:req.query.revision===revision?undefined:sql(select+" WHERE status='ok' ORDER BY id").all()}));
   app.get('/api/admin/wish-tree',adminAuth,(req,res)=>res.json({enabled:enabled(),revision,items:req.query.revision===revision?undefined:sql(select+" WHERE status!='no' ORDER BY id DESC").all()}));
@@ -50,11 +55,14 @@ export function attachWishTree({app,db,adminAuth,screenAuth,requireAction,asyncR
     if(!poster&&!wish)return fail(res,'Добавь фото, видео или пожелание');
     if(raw&&!poster)return fail(res,'Не удалось получить кадр видео');
     if(!enabled())return fail(res,'Приём закрыт');
-    if(sql("SELECT 1 FROM wish_items WHERE guest=? AND status!='no'").get(guest))return fail(res,'Ты уже отправил поздравление');
+    // Every validated photo creates a separate ball, even for the same
+    // guest cookie. Keep the one non-photo ball rule and overall resource
+    // safeguards; a guest can still upload photos after a video or wish.
+    if((!poster||raw)&&sql("SELECT 1 FROM wish_items WHERE guest=? AND status!='no' AND (poster IS NULL OR video IS NOT NULL)").get(guest))return fail(res,'Видео или пожелание без фото уже отправлено. Можешь добавить ещё фотографии.');
     const total=sql('SELECT coalesce(sum(coalesce(length(video),0)+coalesce(length(poster),0)),0) AS n FROM wish_items').get().n;
     if(total+(raw?.length||0)+(poster?.length||0)>MAX_TOTAL)return fail(res,'Хранилище заполнено',507);
     const inserted=sql("INSERT INTO wish_items(guest,name,wish,poster,video,mime,status,created_ms) VALUES(?,?,?,?,?,?,'ok',?)").run(guest,name||'Гость BALI',wish,poster,raw,kind,Date.now());
-    changed();res.json({ok:true,enabled:enabled(),me:{id:Number(inserted.lastInsertRowid),status:'ok'}});
+    changed();res.json({ok:true,...guestState(guest),me:{id:Number(inserted.lastInsertRowid),status:'ok'}});
   }));
   function media(req,res,admin,video){
     const row=sql('SELECT '+(video?'video AS content,mime':'poster AS content')+" FROM wish_items WHERE id=? AND (status='ok' OR status=?)").get(req.params.id,admin?'pending':'ok');
