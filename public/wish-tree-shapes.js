@@ -66,72 +66,104 @@
   // Prefer retaining the more outward-facing spheres.
   return new Set(groups.flatMap(a=>[...a].sort((p,q)=>Math.hypot(q.x,q.z)-Math.hypot(p.x,p.z)).slice(0,count)));
  }
+ // Linear-light studio environment reflected by a spherical glass/metal surface.
+ // The cached high-resolution sprites have a genuinely calculated sphere normal
+ // at each pixel; no flat circle gradients or lettering are used.
  function ornamentSprite(kind,variant){
-  const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');
-  const img=ctx.createImageData(256,256),data=img.data,R=98,cx=128,cy=143;
-  // Linear-light material colors: warm champagne, neutral polished silver,
-  // and a wine-colored lacquer with predominantly neutral surface reflections.
-  const tint=({gold:[.83,.56,.27],silver:[.76,.79,.83],burgundy:[.255,.012,.034],emerald:[.012,.21,.105],pearl:[.85,.78,.66]})[kind];
-  const clamp=x=>Math.max(0,Math.min(1,x)),sat=clamp;
-  const smooth=(lo,hi,x)=>{const a=sat((x-lo)/(hi-lo));return a*a*(3-2*a);};
-  const panels=[[-.68,-.46,.86,.27,.68,2.1], [.82,-.26,.40,.13,.61,1.35], [.35,.58,-.64,.52,.16,.72],[-.65,.42,-.50,.24,.35,.36]].map(([ax,ay,az,w,h,power])=>{
+  const SIZE=384,scale=SIZE/256,R=98,cx=128,cy=143;
+  const c=document.createElement('canvas');c.width=c.height=SIZE;const ctx=c.getContext('2d');
+  const img=ctx.createImageData(SIZE,SIZE),data=img.data;
+  const materials={
+   gold:{base:[.95,.68,.33],metal:1,coat:.12},
+   silver:{base:[.91,.94,.98],metal:1,coat:.08},
+   burgundy:{base:[.31,.013,.028],metal:.58,coat:.82},
+   emerald:{base:[.009,.28,.115],metal:.58,coat:.82},
+   pearl:{base:[.91,.85,.74],metal:.12,coat:.72}
+  };
+  const mat=materials[kind];if(!mat)throw Error('Unknown ornament material');
+  const clamp=x=>Math.max(0,Math.min(1,x)),smooth=(lo,hi,x)=>{const a=clamp((x-lo)/(hi-lo));return a*a*(3-2*a);};
+  // Separate warm key, neutral softbox, narrow rim and overhead white strips.
+  const panels=[
+   [-.67,-.50,.86,.27,.68,4.6,[1,.96,.89]],
+   [.85,-.24,.42,.095,.64,3.8,[.92,.97,1]],
+   [.14,-.96,-.24,.60,.25,2.1,[1,.92,.79]],
+   [-.66,.35,-.65,.18,.43,1.7,[1,.78,.47]],
+   [.32,.58,-.64,.52,.12,.95,[.78,.86,1]],
+   [-.31,.30,.90,.09,.19,.72,[1,.92,.74]]
+  ].map(([ax,ay,az,w,h,power,tint])=>{
    const l=Math.hypot(ax,ay,az);ax/=l;ay/=l;az/=l;
    const ul=Math.hypot(ax,az),ux=az/ul,uz=-ax/ul;
-   return {ax,ay,az,ux,uz,vx:ay*uz,vy:az*ux-ax*uz,vz:-ay*ux,w,h,power};
+   return {ax,ay,az,ux,uz,vx:ay*uz,vy:az*ux-ax*uz,vz:-ay*ux,w,h,power,tint};
   });
-  function lightAt(x,y,z,rough){
-   let value=.085+.12*Math.max(0,-y)+.18*Math.pow(Math.max(0,-y),3);
+  const bulbs=Array.from({length:18},(_,i)=>{
+   const a=i*2.399963,yy=-.60+.95*((i*7%19)/18),r=Math.sqrt(1-yy*yy);
+   return {x:r*Math.cos(a),y:yy,z:r*Math.sin(a),p:.16+.12*(i%4)};
+  });
+  const env=[0,0,0];
+  function environment(x,y,z,rough){
+   const floor=.028+.055*Math.max(0,y),ceiling=.14*Math.pow(Math.max(0,-y),4);
+   env[0]=floor+ceiling;env[1]=floor*.92+ceiling*.95;env[2]=floor*.84+ceiling;
    for(const p of panels){
     const n=x*p.ax+y*p.ay+z*p.az;if(n<=.01)continue;
     const u=Math.abs((x*p.ux+z*p.uz)/n),v=Math.abs((x*p.vx+y*p.vy+z*p.vz)/n);
-    value+=p.power*(1-smooth(p.w-rough*.3,p.w+rough,u))*(1-smooth(p.h-rough*.3,p.h+rough,v));
+    const e=p.power*(1-smooth(p.w-rough*.45,p.w+rough,u))*(1-smooth(p.h-rough*.45,p.h+rough,v));
+    env[0]+=e*p.tint[0];env[1]+=e*p.tint[1];env[2]+=e*p.tint[2];
    }
-   return value;
+   for(const b of bulbs){
+    const d=x*b.x+y*b.y+z*b.z;if(d<.96)continue;
+    const e=b.p*Math.exp((d-1)*(rough>.10?95:520));
+    env[0]+=e;env[1]+=e*.81;env[2]+=e*.49;
+   }
+   return env;
   }
-  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
-   const sx=(x+.5-cx)/R,sy=(y+.5-cy)/R,rr=sx*sx+sy*sy;if(rr>1)continue;
+  for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
+   const sx=((x+.5)/scale-cx)/R,sy=((y+.5)/scale-cy)/R,rr=sx*sx+sy*sy;if(rr>=1)continue;
    let nx=sx,ny=sy,nz=Math.sqrt(1-rr);
    const lon=Math.atan2(nx,nz),lat=Math.asin(ny),ridge=Math.sin(lon*20)*Math.cos(lat);
-   // Smooth silhouette on every finish. Only the subtle ribbing alters normals.
-   if(variant===2){nx+=.032*ridge;const m=Math.hypot(nx,ny,nz);nx/=m;ny/=m;nz/=m;}
+   // All three variants remain glossy; the third has fine pressed glass ribs.
+   if(variant===2){nx+=.022*ridge;const m=Math.hypot(nx,ny,nz);nx/=m;ny/=m;nz/=m;}
    const rx=2*nx*nz,ry=2*ny*nz,rz=2*nz*nz-1;
-   const rough=variant===1?.26:variant===2?.095:.055;
-   const reflected=lightAt(rx,ry,rz,rough);
-   const direct=Math.max(0,-nx*.38-ny*.56+nz*.73);
-   const highlight=Math.pow(Math.max(0,-rx*.43-ry*.55+rz*.715),variant===1?22:95)*(variant===1?.40:1.55);
-   const fres=.04+.96*Math.pow(1-Math.max(0,nz),5);
-   const rib=variant===2?.94+.06*Math.cos(lon*20):1;
-   const j=(y*256+x)*4;
+   const rough=variant===1?.105:variant===2?.055:.025;
+   const reflection=environment(rx,ry,rz,rough);
+   const ndl=Math.max(0,-nx*.38-ny*.56+nz*.73);
+   const edge=Math.pow(1-Math.max(0,nz),5),coatF=.045+.955*edge;
+   const hot=Math.pow(Math.max(0,-rx*.43-ry*.55+rz*.715),variant===1?70:180)*2.8;
+   const shape=.94+.06*Math.sqrt(1-rr),rib=variant===2?.96+.04*Math.cos(lon*20):1;
+   const j=(y*SIZE+x)*4;
    for(let k=0;k<3;k++){
-    let value;
-    if(kind==='pearl'){
-     // Ivory pearlescent lacquer, diffuse body and soft nacre reflections.
-     value=tint[k]*(.32+.67*direct+.26*reflected)+(.08+.27*fres)*reflected+highlight*.30;
-    }else if(kind==='burgundy'||kind==='emerald'){
-     // Colored lacquer body, neutral white glints and a subtle edge reflection.
-     value=tint[k]*(.32+.76*direct+.22*reflected)+(.10+.58*fres)*reflected+highlight*.65;
-    }else if(variant===1){
-     value=tint[k]*(.24+.52*direct+.40*reflected)+highlight*.35;
-    }else{
-     value=tint[k]*(.075+reflected*.79+highlight)+highlight*.08;
-    }
-    value*=rib;
-    // Gentle highlight roll-off, then sRGB output.
-    const mapped=clamp(value/(.85+value));
+    const base=mat.base[k],f0=.045*(1-mat.metal)+base*mat.metal;
+    const fres=f0+(1-f0)*edge;
+    const diffuse=base*(1-mat.metal)*(.11+.58*ndl+.19*Math.max(0,ny));
+    const spec=reflection[k]*fres;
+    const clearcoat=mat.coat*coatF*(reflection[k]*.72+hot);
+    const metallicGlint=hot*f0*.28;
+    let value=(diffuse+spec+clearcoat+metallicGlint)*shape*rib;
+    // Filmic shoulder preserves the deep pigment and natural white glints.
+    value*=1.22;
+    const mapped=clamp((value*(2.51*value+.03))/(value*(2.43*value+.59)+.14));
     data[j+k]=Math.round(255*(mapped<=.0031308?12.92*mapped:1.055*Math.pow(mapped,1/2.4)-.055));
    }
-   data[j+3]=Math.round(255*clamp((1-Math.sqrt(rr))*R));
+   data[j+3]=Math.round(255*clamp((1-Math.sqrt(rr))*R*scale));
   }
   ctx.putImageData(img,0,0);
-  // A small realistic metal crown and wire loop, without branding or lettering.
-  const metal=(kind==='silver'||kind==='pearl')?['#424950','#ecf0f3','#9ba4ad','#41464c']:['#634824','#f6dfad','#b59555','#5c4322'];
-  const cap=ctx.createLinearGradient(107,0,149,0);[0,.34,.72,1].forEach((v,j)=>cap.addColorStop(v,metal[j]));
-  ctx.save();ctx.shadowColor='#0006';ctx.shadowBlur=2;ctx.fillStyle=cap;ctx.beginPath();ctx.roundRect(107,31,42,21,3);ctx.fill();ctx.restore();
-  ctx.fillStyle=metal[1];ctx.beginPath();ctx.ellipse(128,31,21,4,0,0,2*Math.PI);ctx.fill();
-  ctx.strokeStyle=metal[3];ctx.lineWidth=1.1;
-  for(let j=111;j<149;j+=6){ctx.beginPath();ctx.moveTo(j,34);ctx.lineTo(j,49);ctx.stroke();}
-  ctx.strokeStyle=metal[3];ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(128,20,11,12,0,0,2*Math.PI);ctx.stroke();
-  ctx.strokeStyle=metal[1];ctx.lineWidth=1.8;ctx.beginPath();ctx.ellipse(127,19,10.5,11.5,0,Math.PI*.78,Math.PI*1.95);ctx.stroke();
+  ctx.scale(scale,scale);
+  // Shaped metal collar: concave neck, ridged crown, rolled edges, wire loop.
+  const silver=kind==='silver'||kind==='pearl';
+  const metal=silver?['#282d34','#a4afb9','#fafcff','#78848f','#30363d']:['#392817','#b99558','#fff0c1','#ad8542','#4d3319'];
+  const rim=ctx.createLinearGradient(106,0,150,0);[0,.21,.38,.72,1].forEach((v,j)=>rim.addColorStop(v,metal[j]));
+  const neck=ctx.createLinearGradient(116,0,140,0);neck.addColorStop(0,metal[0]);neck.addColorStop(.38,metal[2]);neck.addColorStop(1,metal[4]);
+  ctx.fillStyle=neck;ctx.beginPath();ctx.roundRect(116,40,24,17,5);ctx.fill();
+  ctx.fillStyle=rim;ctx.beginPath();ctx.moveTo(107,33);ctx.quadraticCurveTo(128,28,149,33);ctx.lineTo(146,49);ctx.quadraticCurveTo(128,55,110,49);ctx.closePath();ctx.fill();
+  for(let i=0;i<9;i++){
+   const x=111+i*4.25;
+   ctx.strokeStyle=metal[4];ctx.lineWidth=.85;ctx.beginPath();ctx.moveTo(x,34);ctx.lineTo(128+(x-128)*.86,48);ctx.stroke();
+   ctx.strokeStyle=metal[2];ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(x+1.1,34);ctx.lineTo(129+(x-128)*.86,48);ctx.stroke();
+  }
+  ctx.strokeStyle=metal[1];ctx.lineWidth=1.6;ctx.beginPath();ctx.ellipse(128,49,18,3.2,0,0,Math.PI);ctx.stroke();
+  ctx.fillStyle=rim;ctx.beginPath();ctx.ellipse(128,32,21,4.1,0,0,2*Math.PI);ctx.fill();
+  ctx.strokeStyle=metal[0];ctx.lineWidth=4.2;ctx.beginPath();ctx.ellipse(128,19.5,10.5,12,0,0,2*Math.PI);ctx.stroke();
+  ctx.strokeStyle=metal[1];ctx.lineWidth=2.7;ctx.beginPath();ctx.ellipse(128,19.5,10.5,12,0,0,2*Math.PI);ctx.stroke();
+  ctx.strokeStyle=metal[2];ctx.lineWidth=1.05;ctx.beginPath();ctx.ellipse(127.5,19,10.5,12,0,Math.PI*.78,Math.PI*1.95);ctx.stroke();
   return c.toDataURL('image/png');
  }
  root.wishTreeDecorations=decorations;root.wishTreeVisibleDecorations=visibleDecorations;root.wishTreeOrnamentSprite=ornamentSprite;
