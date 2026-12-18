@@ -39,30 +39,30 @@
   }
   return out;
  }
- const colors=['gold','silver','burgundy'];
+ const colors=['gold','silver','burgundy','emerald','pearl'];
  function decorations(){
   let seed=8122026;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),H=290/190*100,T=2*Math.PI;
   const result=[];
-  for(let i=0;i<12000&&result.length<210;i++){
+  for(let i=0;i<30000&&result.length<350;i++){
    const t=.045+.91*Math.pow(rand(),.67),a=rand()*T,r=(2.8+32*t)*(.32+.68*rand());
    const d=(2.65+3.9*Math.pow(rand(),1.7))*(.72+.28*t);rand();
    const q={x:r*Math.cos(a),y:H*(.155+.65*t),z:r*Math.sin(a),d,kind:'',sprite:Math.floor(rand()*3),phase:rand()*T};
    if(result.every(p=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)>(p.d+q.d)*.61))result.push(q);
   }
-  // One of each color in every three consecutive height-sorted positions.
+  // One of each color in every five consecutive height-sorted positions.
   // Randomized assignment retains the organic distribution without color bias.
   const sorted=[...result].sort((a,b)=>a.y-b.y);
-  for(let i=0;i<sorted.length;i+=3){
+  for(let i=0;i<sorted.length;i+=colors.length){
    const palette=[...colors];
-   for(let j=2;j>0;j--){const k=Math.floor(rand()*(j+1));[palette[j],palette[k]]=[palette[k],palette[j]];}
-   for(let j=0;j<3&&i+j<sorted.length;j++)sorted[i+j].kind=palette[j];
+   for(let j=palette.length-1;j>0;j--){const k=Math.floor(rand()*(j+1));[palette[j],palette[k]]=[palette[k],palette[j]];}
+   for(let j=0;j<palette.length&&i+j<sorted.length;j++)sorted[i+j].kind=palette[j];
   }
   return result;
  }
  function visibleDecorations(decor,guests){
   const groups=colors.map(kind=>decor.filter(p=>p.kind===kind&&!guests.some(g=>Math.hypot(g.x-p.x,g.y-p.y,g.z-p.z)<(g.d+p.d)*.56)));
   const count=Math.min(...groups.map(a=>a.length));
-  // Hide only the extra ornaments needed to keep all three colors balanced.
+  // Hide only the extra ornaments needed to keep all five colors balanced.
   // Prefer retaining the more outward-facing spheres.
   return new Set(groups.flatMap(a=>[...a].sort((p,q)=>Math.hypot(q.x,q.z)-Math.hypot(p.x,p.z)).slice(0,count)));
  }
@@ -71,7 +71,7 @@
   const img=ctx.createImageData(256,256),data=img.data,R=98,cx=128,cy=143;
   // Linear-light material colors: warm champagne, neutral polished silver,
   // and a wine-colored lacquer with predominantly neutral surface reflections.
-  const tint=kind==='gold'?[.83,.56,.27]:kind==='silver'?[.76,.79,.83]:[.255,.012,.034];
+  const tint=({gold:[.83,.56,.27],silver:[.76,.79,.83],burgundy:[.255,.012,.034],emerald:[.012,.21,.105],pearl:[.85,.78,.66]})[kind];
   const clamp=x=>Math.max(0,Math.min(1,x)),sat=clamp;
   const smooth=(lo,hi,x)=>{const a=sat((x-lo)/(hi-lo));return a*a*(3-2*a);};
   const panels=[[-.68,-.46,.86,.27,.68,2.1], [.82,-.26,.40,.13,.61,1.35], [.35,.58,-.64,.52,.16,.72],[-.65,.42,-.50,.24,.35,.36]].map(([ax,ay,az,w,h,power])=>{
@@ -104,7 +104,10 @@
    const j=(y*256+x)*4;
    for(let k=0;k<3;k++){
     let value;
-    if(kind==='burgundy'){
+    if(kind==='pearl'){
+     // Ivory pearlescent lacquer, diffuse body and soft nacre reflections.
+     value=tint[k]*(.32+.67*direct+.26*reflected)+(.08+.27*fres)*reflected+highlight*.30;
+    }else if(kind==='burgundy'||kind==='emerald'){
      // Colored lacquer body, neutral white glints and a subtle edge reflection.
      value=tint[k]*(.32+.76*direct+.22*reflected)+(.10+.58*fres)*reflected+highlight*.65;
     }else if(variant===1){
@@ -121,7 +124,7 @@
   }
   ctx.putImageData(img,0,0);
   // A small realistic metal crown and wire loop, without branding or lettering.
-  const metal=kind==='silver'?['#424950','#ecf0f3','#9ba4ad','#41464c']:['#634824','#f6dfad','#b59555','#5c4322'];
+  const metal=(kind==='silver'||kind==='pearl')?['#424950','#ecf0f3','#9ba4ad','#41464c']:['#634824','#f6dfad','#b59555','#5c4322'];
   const cap=ctx.createLinearGradient(107,0,149,0);[0,.34,.72,1].forEach((v,j)=>cap.addColorStop(v,metal[j]));
   ctx.save();ctx.shadowColor='#0006';ctx.shadowBlur=2;ctx.fillStyle=cap;ctx.beginPath();ctx.roundRect(107,31,42,21,3);ctx.fill();ctx.restore();
   ctx.fillStyle=metal[1];ctx.beginPath();ctx.ellipse(128,31,21,4,0,0,2*Math.PI);ctx.fill();

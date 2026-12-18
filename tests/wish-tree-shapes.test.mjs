@@ -16,20 +16,20 @@ test('star has actual through-cut geometry, both faces and inside walls',()=>{
  assert.ok(front>30&&wall>100);assert.ok(Math.abs(front-back)<1e-8);
 });
 
-test('decorative balls are deterministic, collision-spaced and use only three festive colors',()=>{
+test('decorative balls are deterministic, collision-spaced and use only five festive colors',()=>{
  const a=globalThis.wishTreeDecorations();
- assert.equal(a.length,210);assert.deepEqual(a,globalThis.wishTreeDecorations());
- for(const kind of ['gold','silver','burgundy'])assert.equal(a.filter(p=>p.kind===kind).length,70);
- for(let i=0;i<a.length;i++){assert.ok(['gold','silver','burgundy'].includes(a[i].kind));for(let j=0;j<i;j++)assert.ok(Math.hypot(a[i].x-a[j].x,a[i].y-a[j].y,a[i].z-a[j].z)>(a[i].d+a[j].d)*.61);}
+ assert.equal(a.length,350);assert.deepEqual(a,globalThis.wishTreeDecorations());
+ for(const kind of ['gold','silver','burgundy','emerald','pearl'])assert.equal(a.filter(p=>p.kind===kind).length,70);
+ for(let i=0;i<a.length;i++){assert.ok(['gold','silver','burgundy','emerald','pearl'].includes(a[i].kind));for(let j=0;j<i;j++)assert.ok(Math.hypot(a[i].x-a[j].x,a[i].y-a[j].y,a[i].z-a[j].z)>(a[i].d+a[j].d)*.61);}
 });
 
 test('guest reservations retain equal numbers of visible decorations',()=>{
  const a=globalThis.wishTreeDecorations();
  const guest={...a[0],d:8.6};
  const visible=globalThis.wishTreeVisibleDecorations(a,[guest]);
- assert.ok(visible.size<210);
- assert.equal(visible.size%3,0);
- for(const kind of ['gold','silver','burgundy'])assert.equal([...visible].filter(p=>p.kind===kind).length,visible.size/3);
+ assert.ok(visible.size<350);
+ assert.equal(visible.size%5,0);
+ for(const kind of ['gold','silver','burgundy','emerald','pearl'])assert.equal([...visible].filter(p=>p.kind===kind).length,visible.size/5);
  for(const p of visible)assert.ok(Math.hypot(guest.x-p.x,guest.y-p.y,guest.z-p.z)>=(guest.d+p.d)*.56);
- assert.equal(globalThis.wishTreeVisibleDecorations(a,[]).size,210);
+ assert.equal(globalThis.wishTreeVisibleDecorations(a,[]).size,350);
 });
