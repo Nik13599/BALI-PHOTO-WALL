@@ -7,13 +7,12 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
  let seed=8916;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const particles=[],snow=[],foregroundSnow=[];
- const TREE_ANGLE=.2; // Lights and colored ornaments stay fixed; the star spins independently.
  let elapsed=0,last=null,frame=0,items=[],w=0,h=0,cssW=0,cssH=0,stopped=false;
  function point(t,a,r,d,kind,sprite,phase){return {x:r*Math.cos(a),z:r*Math.sin(a),y:H*(.155+.65*t),d,kind,sprite,phase};}
  const decorations=wishTreeDecorations();
  const atlas=new Map(),decorNodes=decorations.map(slot=>{
   const key=slot.kind+slot.sprite;if(!atlas.has(key))atlas.set(key,wishTreeOrnamentSprite(slot.kind,slot.sprite));
-  const el=document.createElement('img');el.className='wish-decoration';el.alt='';el.setAttribute('aria-hidden','true');el.src=atlas.get(key);ornaments.append(el);
+  const el=document.createElement('img');el.className='wish-decoration';el.alt='';el.setAttribute('aria-hidden','true');el.src=atlas.get(key);el.style.width=(slot.d/0.765625)+'%';ornaments.append(el);
   return {el,slot};
  });
  for(let i=0;i<510;i++){
@@ -69,14 +68,16 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
    label.replaceChildren(...rows);
   }
  }
- function positionDecorations(){
-  // All 350 decorative baubles stay in the shared depth stack, including the
-  // ones that can cover a guest on the far side of the tree.
-  for(const {el,slot} of decorNodes){
-   const p=wishTreeProject(slot,TREE_ANGLE),px=p.x*cssW/100,py=p.y*cssH/H;
-   el.style.width=(p.d/0.765625)+'%';
-   el.style.transform='translate('+px+'px,'+py+'px) translate(-50%,-55.86%)';
-   el.style.zIndex=String(wishTreeDepthOrder(p.z));
+ function positionDecorations(angle=wishTreeCoreAngle(elapsed)){
+  // All 410 regular baubles orbit with the slow tree. Keep the DOM sizes
+  // fixed and use a perspective scale in the transform to avoid per-frame layout.
+  // Guest ornaments share exactly the same depth stack and can pass behind them.
+  const c=Math.cos(angle),sin=Math.sin(angle);
+  for(const entry of decorNodes){
+   const {el,slot}=entry,x=slot.x*c-slot.z*sin,z=slot.x*sin+slot.z*c,k=210/(210-z);
+   const px=(50+x*k)*cssW/100,py=(H*.48+(slot.y-H*.48)*k)*cssH/H;
+   el.style.transform='translate3d('+px+'px,'+py+'px,0) scale('+k+') translate(-50%,-55.86%)';
+   const order=wishTreeDepthOrder(z);if(entry.order!==order){el.style.zIndex=String(order);entry.order=order;}
   }
  }
  function visibleBalls(){
@@ -123,9 +124,10 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
   const ambient=g.createRadialGradient(50,H*.5,1,50,H*.5,70);ambient.addColorStop(0,'#21160f');ambient.addColorStop(.6,'#0e090c');ambient.addColorStop(1,'#030304');g.fillStyle=ambient;g.fillRect(0,0,W,H);
   drawSnow(g,snow,time,false);
   g.globalAlpha=1;
-  if(gpu?.available){try{gpu.render(TREE_ANGLE,time,wishTreeStarAngle(elapsed));}catch(e){console.warn('Wish tree GPU runtime fallback',e);gpu.destroy();gpu=null;gpuCanvas.hidden=true;}}
+  const core=wishTreeCoreAngle(elapsed);
+  if(gpu?.available){try{gpu.render(core,time,wishTreeStarAngle(elapsed));}catch(e){console.warn('Wish tree GPU runtime fallback',e);gpu.destroy();gpu=null;gpuCanvas.hidden=true;}}
   else {
-  const scene=particles.map(o=>({o,p:wishTreeProject(o,TREE_ANGLE)})).sort((a,b)=>a.p.z-b.p.z);
+  const scene=particles.map(o=>({o,p:wishTreeProject(o,core)})).sort((a,b)=>a.p.z-b.p.z);
   for(const {o,p} of scene){
    let d=p.d;
    if(o.kind==='light'){d*=6;g.globalAlpha=.5+.5*Math.sin(time*.003+o.phase)**2;}
@@ -133,10 +135,10 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
    g.drawImage(lightSprite,p.x-d/2,p.y-d/2,d,d);
   }
   }
-  g.globalAlpha=1;drawStarGlow(time);if(!gpu?.available)drawStar(wishTreeStarAngle(elapsed));visibleBalls();
+  g.globalAlpha=1;drawStarGlow(time);if(!gpu?.available)drawStar(wishTreeStarAngle(elapsed));positionDecorations(core);visibleBalls();
   if(fg){fg.setTransform(w/W,0,0,h/H,0,0);fg.clearRect(0,0,W,H);drawSnow(fg,foregroundSnow,time,true);}
  }
- // Only guest ornaments orbit, continuously in one direction.
+ // The tree, guest ornaments and star revolve independently in one direction.
  window.addEventListener('resize',resize);
  resize();frame=requestAnimationFrame(render);
  return {resize,update(list){const existing=new Map(items.map(({ball,slot})=>[ball,slot]));const occupied=new Set(list.map(ball=>existing.get(ball)).filter(Boolean));items=list.map(ball=>{let slot=existing.get(ball);if(!slot){slot=slots.find(s=>!occupied.has(s));occupied.add(slot);}return {ball,slot};});for(const {ball,slot} of items){ball.style.left='0';ball.style.top='0';ball.style.width=slot.d+'%';ball.style.opacity='1';ball.style.visibility='visible';}fitBalls();visibleBalls();},pause(v){stopped=v;},destroy(){cancelAnimationFrame(frame);window.removeEventListener('resize',resize);gpu?.destroy();gpuCanvas.remove();snowCanvas.remove();for(const {el} of decorNodes)el.remove();}};

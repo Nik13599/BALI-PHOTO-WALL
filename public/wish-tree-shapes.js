@@ -57,6 +57,28 @@
    for(let j=palette.length-1;j>0;j--){const k=Math.floor(rand()*(j+1));[palette[j],palette[k]]=[palette[k],palette[j]];}
    for(let j=0;j<palette.length&&i+j<sorted.length;j++)sorted[i+j].kind=palette[j];
   }
+  // Fill the top separately: leave the original lower/middle layout and its
+  // colors intact. Compact glossy baubles follow the cone below the star.
+  const top=[],bands=[
+   {lo:.012,hi:.095,n:12},
+   {lo:.087,hi:.190,n:23},
+   {lo:.180,hi:.305,n:25}
+  ];
+  for(const band of bands){
+   let placed=0;
+   for(let i=0;i<18000&&placed<band.n;i++){
+    const t=band.lo+(band.hi-band.lo)*rand(),a=rand()*T,r=(2.8+32*t)*(.59+.53*rand());
+    const d=2.05+1.6*t+.75*rand();
+    const q={x:r*Math.cos(a),y:H*(.155+.65*t),z:r*Math.sin(a),d,kind:'',sprite:Math.floor(rand()*3),phase:rand()*T,topFill:true};
+    if(result.every(p=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)>(p.d+q.d)*.61)){result.push(q);top.push(q);placed++;}
+   }
+  }
+  top.sort((a,b)=>a.y-b.y);
+  for(let i=0;i<top.length;i+=colors.length){
+   const palette=[...colors];
+   for(let j=palette.length-1;j>0;j--){const k=Math.floor(rand()*(j+1));[palette[j],palette[k]]=[palette[k],palette[j]];}
+   for(let j=0;j<palette.length&&i+j<top.length;j++)top[i+j].kind=palette[j];
+  }
   return result;
  }
  function visibleDecorations(decor,guests){

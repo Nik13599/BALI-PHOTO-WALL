@@ -18,8 +18,8 @@ test('star has actual through-cut geometry, both faces and inside walls',()=>{
 
 test('decorative balls are deterministic, collision-spaced and use only five festive colors',()=>{
  const a=globalThis.wishTreeDecorations();
- assert.equal(a.length,350);assert.deepEqual(a,globalThis.wishTreeDecorations());
- for(const kind of ['gold','silver','burgundy','emerald','pearl'])assert.equal(a.filter(p=>p.kind===kind).length,70);
+ assert.equal(a.length,410);assert.deepEqual(a,globalThis.wishTreeDecorations());
+ for(const kind of ['gold','silver','burgundy','emerald','pearl'])assert.equal(a.filter(p=>p.kind===kind).length,82);
  for(let i=0;i<a.length;i++){assert.ok(['gold','silver','burgundy','emerald','pearl'].includes(a[i].kind));for(let j=0;j<i;j++)assert.ok(Math.hypot(a[i].x-a[j].x,a[i].y-a[j].y,a[i].z-a[j].z)>(a[i].d+a[j].d)*.61);}
 });
 
@@ -27,9 +27,19 @@ test('guest reservations retain equal numbers of visible decorations',()=>{
  const a=globalThis.wishTreeDecorations();
  const guest={...a[0],d:8.6};
  const visible=globalThis.wishTreeVisibleDecorations(a,[guest]);
- assert.ok(visible.size<350);
+ assert.ok(visible.size<410);
  assert.equal(visible.size%5,0);
  for(const kind of ['gold','silver','burgundy','emerald','pearl'])assert.equal([...visible].filter(p=>p.kind===kind).length,visible.size/5);
  for(const p of visible)assert.ok(Math.hypot(guest.x-p.x,guest.y-p.y,guest.z-p.z)>=(guest.d+p.d)*.56);
- assert.equal(globalThis.wishTreeVisibleDecorations(a,[]).size,350);
+ assert.equal(globalThis.wishTreeVisibleDecorations(a,[]).size,410);
+});
+
+test('60 additional decorations densely fill the upper cone, with equal colors',()=>{
+ const a=globalThis.wishTreeDecorations(),top=a.filter(p=>p.topFill),H=290/190*100;
+ assert.equal(top.length,60);
+ for(const color of ['gold','silver','burgundy','emerald','pearl'])assert.equal(top.filter(p=>p.kind===color).length,12);
+ const t=p=>(p.y/H-.155)/.65;
+ assert.ok(top.every(p=>t(p)>=.012-1e-8&&t(p)<.305));
+ assert.ok(top.filter(p=>t(p)<.095).length>=12);
+ assert.ok(top.filter(p=>t(p)<.19).length>=35);
 });
