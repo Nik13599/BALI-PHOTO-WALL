@@ -17,6 +17,17 @@
   return {t,a,x:R*Math.cos(a),z:R*Math.sin(a),y:H*(.195+.60*t),d,maxD:d,hero};
  }
  function clearance(a,b){return Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)/(((a.maxD??a.d)+(b.maxD??b.d))/2);}
+ // Reserve the entire name plaque outside the circle, not only the sphere.
+ function plaqueBounds(p){return {left:p.x-p.d*.4,right:p.x+p.d*.4,top:p.y+p.d*.5+.18,bottom:p.y+p.d*.5+.18+p.d*.32};}
+ function plaqueHitsPortrait(p,q){
+  const b=plaqueBounds(p),dx=Math.max(b.left-q.x,q.x-b.right,0),dy=Math.max(b.top-q.y,q.y-b.bottom,0);
+  return Math.hypot(dx,dy)<q.d*.5;
+ }
+ function separated(p,q){
+  const a=plaqueBounds(p),b=plaqueBounds(q),margin=.1;
+  return Math.hypot(p.x-q.x,p.y-q.y)>=(p.d+q.d)*.52&&!plaqueHitsPortrait(p,{...q,d:q.d+margin*2})&&!plaqueHitsPortrait(q,{...p,d:p.d+margin*2})&&
+    (a.right+margin<=b.left||b.right+margin<=a.left||a.bottom+margin<=b.top||b.bottom+margin<=a.top);
+ }
  function slots(){
   let seed=12026;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -36,13 +47,19 @@
   const angles=Array.from({length:120},(_,i)=>TAU*i/120),kept=[];
   const frontFrames=p=>angles.map(a=>{const q=project(p,a);return facing(p,q.z)>=.30?q:null;});
   function reserve(p){
-   if(!kept.every(k=>clearance(k.p,p)>=1.18))return;
+   if(!kept.every(k=>clearance(k.p,p)>=1.18))return false;
    const frames=frontFrames(p);
-   if(kept.every(k=>frames.every((q,i)=>!q||!k.frames[i]||Math.hypot(q.x-k.frames[i].x,q.y-k.frames[i].y)>=(q.d+k.frames[i].d)*.52)))kept.push({p,frames});
+   if(kept.every(k=>frames.every((q,i)=>!q||!k.frames[i]||separated(q,k.frames[i])))){kept.push({p,frames});return true;}return false;
   }
-  for(const p of result)reserve(p);
+  for(let i=0;i<result.length;i++){
+   const p=result[i];if(reserve(p)||i>=12)continue;
+   for(const dt of [.008,.016,.024,-.008,-.016,-.024]){
+    if([0,.18,-.18,.36,-.36,.62,-.62,1,-1].some(da=>reserve(point(p.t+dt,p.a+da,p.hero))))break;
+   }
+  }
   // Fill the freed 3D spaces with alternatives that also respect the
-  // front-view separation. The visible first twelve stay unchanged.
+  // front-view separation. The top-to-bottom original pattern is retained;
+  // if necessary, a seed is nudged slightly to fit its external plaque.
   const alternatives=candidates.map(({p})=>({p,score:Math.min(...kept.map(k=>clearance(k.p,p)))})).filter(x=>x.score>=1.18).sort((a,b)=>b.score-a.score);
   for(const {p} of alternatives)reserve(p);
   return kept.map(k=>k.p);
@@ -58,11 +75,11 @@
   const parts=typeof Intl!=='undefined'&&Intl.Segmenter?Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(name),s=>s.segment):Array.from(name);
   const needed=(line,size)=>measure(line,size);
   const padding=Math.max(2,width*.003);
-  const available=d=>Math.max(1,width*d*.0086-padding);
+  const available=d=>Math.max(1,width*d*.008-Math.max(1,width*.0018));
   const maxD=slot.maxD??slot.d;
   let lines=[name],lineWidth=needed(name,font);
   // Keep a single diameter; split long names before reducing their font.
-  if(lineWidth>available(maxD)&&/\s/u.test(name)&&parts.length>1){
+  if(lineWidth+font*.5>available(maxD)&&/\s/u.test(name)&&parts.length>1){
    let best=null;
    for(let i=1;i<parts.length;i++){
     const a=parts.slice(0,i).join(''),b=parts.slice(i).join('');
@@ -73,9 +90,9 @@
    if(best){lines=best.lines;lineWidth=best.w;}
   }
   const d=slot.d;
-  const maxFontWidth=font*Math.min(1,available(d)/Math.max(1,lineWidth));
+  const maxFontWidth=font*Math.min(1,available(d)/Math.max(1,lineWidth+font*.5));
   const maxFontHeight=Math.max(.5,(width*d*.0029-padding)/(1.14*lines.length));
   return {d,lines,font:Math.max(.5,Math.min(font,maxFontWidth,maxFontHeight))};
  }
- root.wishTreeOrbitAngle=orbitAngle;root.wishTreeStarAngle=starAngle;root.wishTreeCoreAngle=coreAngle;root.wishTreeDepthOrder=depthOrder;root.wishTreeGuestDepth=guestDepth;root.wishTreeFacing=facing;root.wishTreeCoreMs=CORE_MS;root.wishTreeOrbitMs=ORBIT_MS;root.wishTreeSlots=slots;root.wishTreeProject=project;root.wishTreeClearance=clearance;root.wishTreeFitName=fitName;
+ root.wishTreeOrbitAngle=orbitAngle;root.wishTreeStarAngle=starAngle;root.wishTreeCoreAngle=coreAngle;root.wishTreeDepthOrder=depthOrder;root.wishTreeGuestDepth=guestDepth;root.wishTreeFacing=facing;root.wishTreeCoreMs=CORE_MS;root.wishTreeOrbitMs=ORBIT_MS;root.wishTreeSlots=slots;root.wishTreeProject=project;root.wishTreeClearance=clearance;root.wishTreeFitName=fitName;root.wishTreePlaqueBounds=plaqueBounds;root.wishTreePortraitClear=separated;
 })(typeof window==='undefined'?globalThis:window);

@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../public/wish-tree-layout.js';
 test('deterministic collision-spaced 3D positions, equal diameters, no rear fade or stage clipping',()=>{
- const s=globalThis.wishTreeSlots();assert.ok(s.length>=35);assert.deepEqual(s,globalThis.wishTreeSlots());
+ const s=globalThis.wishTreeSlots();assert.ok(s.length>=28);assert.deepEqual(s,globalThis.wishTreeSlots());
  assert.ok(s[0].hero&&s[0].t<.1);
  for(let i=1;i<12;i++)assert.ok(s[i].t>s[i-1].t);
  for(const p of s)assert.equal(p.d,s[0].d);
  for(let i=0;i<s.length;i++)for(let j=0;j<i;j++)assert.ok(globalThis.wishTreeClearance(s[i],s[j])>=1.18-1e-10);
  for(let angle=0;angle<Math.PI*2;angle+=.025){
   const hero=globalThis.wishTreeProject(s[0],angle);
-  for(const p of s){const q=globalThis.wishTreeProject({...p,d:p.maxD},angle);assert.equal(q.visibility,1);assert.equal(q.d,hero.d);assert.ok(q.x-q.d/2>0&&q.x+q.d/2<100);assert.ok(q.y-q.d/2>0&&q.y+q.d/2<290/190*100*.9);}
+  for(const p of s){const q=globalThis.wishTreeProject({...p,d:p.maxD},angle);assert.equal(q.visibility,1);assert.equal(q.d,hero.d);assert.ok(q.x-q.d/2>0&&q.x+q.d/2<100);assert.ok(q.y-q.d/2>0&&q.y+q.d/2<290/190*100*.9);const name=globalThis.wishTreePlaqueBounds(q),qrTop=290/190*100*.974-14;assert.ok(name.left>=19||name.right<=5||name.bottom<=qrTop);assert.ok(q.x-q.d/2>=19||q.x+q.d/2<=5||q.y+q.d/2<=qrTop);}
  }
 });
 
@@ -20,7 +20,7 @@ test('long guest names remain complete without enlarging any sphere',()=>{
   const fit=globalThis.wishTreeFitName(slot,name,width,measure);
   assert.equal(fit.lines.join(''),name);
   assert.ok(fit.lines.length<=2&&fit.font>0&&fit.d>=slot.d-1e-9&&fit.d<=slot.maxD+1e-9);
-  for(const line of fit.lines)assert.ok(measure(line,fit.font)<=Math.max(1,width*fit.d*.0105-Math.max(2,width*.003))+1e-6);
+  for(const line of fit.lines)assert.ok(measure(line,fit.font)+fit.font*.5<=width*fit.d*.008-Math.max(1,width*.0018)+1e-6);
  }
  assert.equal(globalThis.wishTreeFitName(upper,samples[1],760,measure).d,upper.d);
 });
@@ -83,7 +83,9 @@ test('all front portraits are unobstructed by regular decorations or other front
    const {s,p}=front[i];
    assert.ok(root.wishTreeGuestDepth(s,p.z)>root.wishTreeDepthOrder(maxDepth));
    for(const other of slots){const q=root.wishTreeProject(other,a);if(root.wishTreeFacing(other,q.z)<.35)assert.ok(root.wishTreeGuestDepth(s,p.z)>root.wishTreeGuestDepth(other,q.z));}
-   for(let j=0;j<i;j++){const q=front[j].p;assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>=(p.d+q.d)/2-1e-8);}
+   const plaque=root.wishTreePlaqueBounds(p);
+   assert.ok(plaque.top>p.y+p.d/2&&plaque.bottom<290/190*100);
+   for(let j=0;j<i;j++){const q=front[j].p;assert.ok(root.wishTreePortraitClear(p,q),'names and front portraits must have separate visible areas');}
   }
  }
 });
