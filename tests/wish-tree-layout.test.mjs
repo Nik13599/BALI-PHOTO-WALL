@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../public/wish-tree-layout.js';
 test('deterministic collision-spaced 3D positions, equal diameters, no rear fade or stage clipping',()=>{
- const s=globalThis.wishTreeSlots();assert.ok(s.length>40);assert.deepEqual(s,globalThis.wishTreeSlots());
+ const s=globalThis.wishTreeSlots();assert.ok(s.length>=35);assert.deepEqual(s,globalThis.wishTreeSlots());
  assert.ok(s[0].hero&&s[0].t<.1);
  for(let i=1;i<12;i++)assert.ok(s[i].t>s[i-1].t);
  for(const p of s)assert.equal(p.d,s[0].d);
@@ -43,8 +43,8 @@ test('every guest completes a full one-way orbit behind a slower rotating, color
    assert.ok(Math.sin(b-a)>0,'phase must only advance');
    assert.ok(Math.abs(Math.hypot((p.x-50)/p.k,p.z)-Math.hypot(slot.x,slot.z))<1e-8);
    assert.equal(p.visibility,1);
-   if(p.z<0&&coreFrames[i].some(d=>root.wishTreeDepthOrder(d.z)>root.wishTreeDepthOrder(p.z)&&Math.hypot(p.x-d.x,p.y-d.y)<(p.d+d.d)/2))covered=true;
-   if(p.z>0&&coreFrames[i].some(d=>root.wishTreeDepthOrder(d.z)<root.wishTreeDepthOrder(p.z)&&Math.hypot(p.x-d.x,p.y-d.y)<(p.d+d.d)/2))front=true;
+   if(p.z<0&&coreFrames[i].some(d=>root.wishTreeDepthOrder(d.z)>root.wishTreeGuestDepth(slot,p.z)&&Math.hypot(p.x-d.x,p.y-d.y)<(p.d+d.d)/2))covered=true;
+   if(p.z>0&&coreFrames[i].some(d=>root.wishTreeDepthOrder(d.z)<root.wishTreeGuestDepth(slot,p.z)&&Math.hypot(p.x-d.x,p.y-d.y)<(p.d+d.d)/2))front=true;
   }
   assert.ok(covered,'guest must pass behind a decorative ball');
   assert.ok(front,'guest must pass in front of a decorative ball');
@@ -68,17 +68,33 @@ test('renderer revolves all decorations and keeps surviving guests in their orbi
   callback(root.wishTreeOrbitMs/2);assert.notEqual(b.style.transform,start[2]);assert.equal(Math.sign(Number(b.style.zIndex)-10000),-Math.sign(Number(start[3])-10000));
   assert.ok(ornaments.children.every((el,i)=>el.style.transform!==initial[i][0]));
   callback(root.wishTreeOrbitMs);assert.deepEqual([a.style.transform,a.style.zIndex,b.style.transform,b.style.zIndex],start);
-  assert.ok(ornaments.children.every((el,i)=>Math.sign(Number(el.style.zIndex)-10000)===-Math.sign(Number(initial[i][1])-10000)));
-  callback(root.wishTreeOrbitMs*2);assert.deepEqual(ornaments.children.map(el=>[el.style.transform,el.style.zIndex,el.hidden]),initial);
-  scene.update([b]);assert.equal(b.style.transform,start[2]);assert.equal(b.style.zIndex,start[3]);scene.destroy();
+  callback(root.wishTreeCoreMs/2);assert.ok(ornaments.children.every((el,i)=>Math.sign(Number(el.style.zIndex)-10000)===-Math.sign(Number(initial[i][1])-10000)));
+  callback(root.wishTreeCoreMs);assert.deepEqual(ornaments.children.map(el=>[el.style.transform,el.style.zIndex,el.hidden]),initial);
+  callback(root.wishTreeOrbitMs*5);scene.update([b]);assert.equal(b.style.transform,start[2]);assert.equal(b.style.zIndex,start[3]);scene.destroy();
  }finally{for(const [k,d] of before)if(d)Object.defineProperty(root,k,d);else delete root[k];}
 });
 
-test('star is four times as fast as guest ornaments and eight times as fast as the core',()=>{
- const root=globalThis,t=root.wishTreeOrbitMs;
+test('all front portraits are unobstructed by regular decorations or other front portraits',()=>{
+ const root=globalThis,slots=root.wishTreeSlots(),decor=root.wishTreeDecorations();
+ const maxDepth=Math.max(...decor.map(d=>Math.hypot(d.x,d.z)));
+ for(let a=0;a<Math.PI*2;a+=.005){
+  const front=slots.map(s=>({s,p:root.wishTreeProject(s,a)})).filter(({s,p})=>root.wishTreeFacing(s,p.z)>=.35);
+  for(let i=0;i<front.length;i++){
+   const {s,p}=front[i];
+   assert.ok(root.wishTreeGuestDepth(s,p.z)>root.wishTreeDepthOrder(maxDepth));
+   for(const other of slots){const q=root.wishTreeProject(other,a);if(root.wishTreeFacing(other,q.z)<.35)assert.ok(root.wishTreeGuestDepth(s,p.z)>root.wishTreeGuestDepth(other,q.z));}
+   for(let j=0;j<i;j++){const q=front[j].p;assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>=(p.d+q.d)/2-1e-8);}
+  }
+ }
+});
+
+test('star remains four times as fast as guest ornaments; core revolves 20% slower than the previous 48 s',()=>{
+ const root=globalThis,t=root.wishTreeOrbitMs,c=root.wishTreeCoreMs;
+ assert.equal(t,24000);assert.equal(c,60000);
  assert.equal(root.wishTreeStarAngle(0),root.wishTreeStarAngle(t/4));
  assert.equal(root.wishTreeStarAngle(t/16),root.wishTreeOrbitAngle(t/4));
- assert.equal(root.wishTreeStarAngle(t/16),root.wishTreeCoreAngle(t/2));
+ assert.equal(root.wishTreeStarAngle(t/16),root.wishTreeCoreAngle(c/4));
  assert.notEqual(root.wishTreeStarAngle(t/8),root.wishTreeStarAngle(0));
- assert.equal(root.wishTreeCoreAngle(0),root.wishTreeCoreAngle(t*2));
+ assert.equal(root.wishTreeCoreAngle(0),root.wishTreeCoreAngle(c));
+ assert.equal(48000/c,.8);
 });

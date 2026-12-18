@@ -8,6 +8,9 @@ import {rateLimit} from 'express-rate-limit';
 export function attachWishTree({app,db,adminAuth,screenAuth,requireAction,asyncRoute,guestIdentity,ROOT,PUBLIC_URL}){
   db.exec("CREATE TABLE IF NOT EXISTS wish_config(id INTEGER PRIMARY KEY CHECK(id=1),enabled INTEGER NOT NULL); INSERT OR IGNORE INTO wish_config VALUES(1,1); CREATE TABLE IF NOT EXISTS wish_items(id INTEGER PRIMARY KEY AUTOINCREMENT,guest TEXT NOT NULL,name TEXT NOT NULL,wish TEXT NOT NULL,poster BLOB,video BLOB,mime TEXT,status TEXT NOT NULL); CREATE INDEX IF NOT EXISTS wish_guest ON wish_items(guest);");
   const sql=s=>db.prepare(s);
+  // Existing entries do not have a known upload time. Keep it null rather
+  // than inventing a date on migration; new entries record actual time.
+  if(!sql('PRAGMA table_info(wish_items)').all().some(c=>c.name==='created_ms'))db.exec('ALTER TABLE wish_items ADD COLUMN created_ms INTEGER');
   // One-time upgrade: make intake available without a moderator and publish
   // the existing pending queue. Already removed items remain removed.
   db.exec('CREATE TABLE IF NOT EXISTS wish_migrations(name TEXT PRIMARY KEY)');
@@ -18,7 +21,7 @@ export function attachWishTree({app,db,adminAuth,screenAuth,requireAction,asyncR
   const enabled=()=>!!sql('SELECT enabled FROM wish_config').get().enabled;
   const clean=(v,n)=>typeof v==='string'?Array.from(v.replace(/[\p{C}]/gu,' ').trim()).slice(0,n).join(''):'';
   const fail=(res,error,status=400)=>res.status(status).json({error});
-  const select="SELECT id,name,wish,status,poster IS NOT NULL AS pic,video IS NOT NULL AS clip FROM wish_items";
+  const select="SELECT id,name,wish,status,poster IS NOT NULL AS pic,video IS NOT NULL AS clip,created_ms FROM wish_items";
   let revision=randomUUID(),focus=null;
   const changed=()=>{revision=randomUUID()};
   for(const u of ['/wish-tree','/admin/wish-tree','/screen/wish-tree'])app.get(u,(_,res)=>res.set('Cache-Control','no-store').sendFile(path.join(ROOT,'public/wish-tree.html')));
@@ -50,7 +53,7 @@ export function attachWishTree({app,db,adminAuth,screenAuth,requireAction,asyncR
     if(sql("SELECT 1 FROM wish_items WHERE guest=? AND status!='no'").get(guest))return fail(res,'Ты уже отправил поздравление');
     const total=sql('SELECT coalesce(sum(coalesce(length(video),0)+coalesce(length(poster),0)),0) AS n FROM wish_items').get().n;
     if(total+(raw?.length||0)+(poster?.length||0)>MAX_TOTAL)return fail(res,'Хранилище заполнено',507);
-    const inserted=sql("INSERT INTO wish_items(guest,name,wish,poster,video,mime,status) VALUES(?,?,?,?,?,?,'ok')").run(guest,name||'Гость BALI',wish,poster,raw,kind);
+    const inserted=sql("INSERT INTO wish_items(guest,name,wish,poster,video,mime,status,created_ms) VALUES(?,?,?,?,?,?,'ok',?)").run(guest,name||'Гость BALI',wish,poster,raw,kind,Date.now());
     changed();res.json({ok:true,enabled:enabled(),me:{id:Number(inserted.lastInsertRowid),status:'ok'}});
   }));
   function media(req,res,admin,video){

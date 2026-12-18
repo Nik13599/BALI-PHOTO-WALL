@@ -9,7 +9,7 @@ async function req(url,data,attempt=0){
  const form=data instanceof FormData;
  const r=await fetch(url,data?{method:'POST',headers:{'X-BALI-Action':'1',...(form?{}:{'Content-Type':'application/json'})},body:form?data:JSON.stringify(data)}:{cache:'no-store'});
  if(form&&r.status===503&&attempt<3){await new Promise(resolve=>setTimeout(resolve,750+Math.random()*750+attempt*500));return req(url,data,attempt+1);}
- if(r.status===401){scene?.destroy();scene=null;$('interface').hidden=false;$('login').hidden=false;$('screen').hidden=true;$('admin').hidden=true;throw Error('Введите пароль');}
+ if(r.status===401){document.body.classList.remove('wish-admin-mode');if($('adminDetail')?.open)closeAdminDetail();scene?.destroy();scene=null;$('interface').hidden=false;$('login').hidden=false;$('screen').hidden=true;$('admin').hidden=true;throw Error('Введите пароль');}
  if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Ошибка соединения');
  return r.json();
 }
@@ -17,7 +17,7 @@ $('login').onsubmit=async e=>{e.preventDefault();try{await req('/api/'+role+'/lo
 function makeBall(p,large=false){
  const b=document.createElement('div');b.className='ball';
  if(p.clip&&large){const v=document.createElement('video');v.src='/api/screen/wish-tree/video/'+p.id;v.muted=true;v.playsInline=true;v.autoplay=true;v.loop=true;b.append(v);v.play().catch(()=>{});}
- else if(p.pic){const img=new Image();img.decoding='async';img.src='/api/screen/wish-tree/photo/'+p.id;img.alt=p.name;b.append(img);}
+ else if(p.pic){const img=new Image();img.decoding='async';img.alt=p.name;if(!large)wishTreeSphere.prepare(img);img.src='/api/screen/wish-tree/photo/'+p.id;b.append(img);}
  else{const i=document.createElement('i');i.textContent='✦';b.append(i);}
  if(p.clip&&!large){const i=document.createElement('span');i.className='playmark';i.textContent='▶';b.append(i);}
  if(!large){const label=document.createElement('span');label.className='guest-name';label.textContent=p.name;b.append(label);}
@@ -50,19 +50,61 @@ function renderScreen(s){
   if(item&&playing?.id!==item.id){stopClip();const b=balls.get(item.id);if(b){const img=b.querySelector('img'),v=document.createElement('video');v.src='/api/screen/wish-tree/video/'+item.id;v.muted=true;v.loop=true;v.playsInline=true;v.autoplay=true;b.append(v);playing={id:item.id,video:v,img};v.play().then(()=>{if(playing?.video===v&&img)img.hidden=true}).catch(()=>{if(playing?.video===v)stopClip()});}}
  }
 }
-function renderAdmin(s){
- $('admin').hidden=false;$('adminStatus').textContent=(s.enabled?'Приём открыт':'Приём закрыт')+' · На ёлке: '+s.items.filter(x=>x.status==='ok').length;
- if(revision===s.revision)return;revision=s.revision;
- $('queue').replaceChildren();
- for(const p of s.items){
-  const row=document.createElement('article');
-  if(p.clip){const v=document.createElement('video');v.src='/api/admin/wish-tree/video/'+p.id;v.controls=true;v.playsInline=true;v.preload='none';row.append(v);}
-  else if(p.pic){const img=new Image();img.src='/api/admin/wish-tree/photo/'+p.id;img.alt='Фото гостя';img.loading='lazy';row.append(img);}
-  const span=document.createElement('span');span.textContent=p.name+' · '+p.wish;row.append(span);
-  for(const [action,label] of [['reject','Удалить']]){const b=document.createElement('button');b.dataset.action=action;b.dataset.id=p.id;b.textContent=label;row.append(b);}
-  $('queue').append(row);
- }
+let adminPage=0,adminItems=[];
+const adminPageSize=()=>innerHeight>=740?7:innerHeight>=650?6:innerHeight>=530?5:innerHeight>=450?4:3;
+const adminType=p=>p.clip?'Видео':p.pic?'Фото':'Пожелание';
+function adminTime(ms){
+ if(!Number.isFinite(ms)||ms<=0)return '';
+ const mins=Math.max(0,Math.floor((Date.now()-ms)/60000));
+ return mins===0?'только что':mins<60?mins+' мин назад':mins<1440?Math.floor(mins/60)+' ч назад':Math.floor(mins/1440)+' дн назад';
 }
+function adminSub(p){const time=adminTime(p.created_ms);return adminType(p)+(time?' · '+time:'');}
+function closeAdminDetail(){
+ const dialog=$('adminDetail');if(dialog.open){if(typeof dialog.close==='function')dialog.close();else dialog.removeAttribute('open');}
+ $('adminDetailBody').replaceChildren();
+}
+function showAdminDetail(p){
+ const body=$('adminDetailBody');body.replaceChildren();
+ if(p.clip){const v=document.createElement('video');v.src='/api/admin/wish-tree/video/'+p.id;v.controls=true;v.playsInline=true;v.preload='metadata';body.append(v);}
+ else if(p.pic){const img=new Image();img.src='/api/admin/wish-tree/photo/'+p.id;img.alt=p.name;body.append(img);}
+ const title=document.createElement('h3');title.textContent=p.name;body.append(title);
+ if(p.wish){const wish=document.createElement('p');wish.textContent=p.wish;body.append(wish);}
+ const time=document.createElement('small');time.textContent=adminSub(p);body.append(time);
+ const dialog=$('adminDetail');if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
+}
+function drawAdminQueue(){
+ if(role!=='admin'||$('admin').hidden)return;
+ const q=$('adminSearch').value.trim().toLocaleLowerCase('ru'),list=adminItems.filter(p=>String(p.name||'').toLocaleLowerCase('ru').includes(q)),size=adminPageSize(),pages=Math.max(1,Math.ceil(list.length/size));
+ adminPage=Math.max(0,Math.min(adminPage,pages-1));const start=adminPage*size,queue=$('queue');
+ queue.style.gridTemplateRows='repeat('+size+',minmax(0,1fr))';queue.replaceChildren();
+ for(const p of list.slice(start,start+size)){
+  const row=document.createElement('article');row.className='wish-admin-row';
+  const thumb=document.createElement('button');thumb.type='button';thumb.className='wish-admin-thumb';thumb.setAttribute('aria-label','Открыть '+p.name);thumb.onclick=()=>showAdminDetail(p);
+  if(p.pic){const img=new Image();img.src='/api/admin/wish-tree/photo/'+p.id;img.alt='';img.loading='lazy';thumb.append(img);}else{thumb.textContent='✦';}
+  if(p.clip){const mark=document.createElement('i');mark.textContent='▶';thumb.append(mark);}
+  const data=document.createElement('div');data.className='wish-admin-row-data';
+  const name=document.createElement('button');name.type='button';name.className='wish-admin-name';name.textContent=p.name;name.onclick=()=>showAdminDetail(p);
+  const meta=document.createElement('small');meta.dataset.itemId=String(p.id);meta.textContent=adminSub(p);data.append(name,meta);
+  const remove=document.createElement('button');remove.type='button';remove.className='wish-admin-remove';remove.dataset.action='reject';remove.dataset.id=String(p.id);remove.setAttribute('aria-label','Удалить '+p.name);remove.textContent='×';
+  row.append(thumb,data,remove);queue.append(row);
+ }
+ if(!list.length){const empty=document.createElement('p');empty.className='wish-admin-empty';empty.textContent=q?'Ничего не найдено':'Загрузок пока нет';queue.append(empty);}
+ $('adminPage').textContent=list.length?(start+1)+'–'+Math.min(start+size,list.length)+' из '+list.length:'Нет загрузок';
+ $('adminPrev').disabled=adminPage===0;$('adminNext').disabled=adminPage+1>=pages;
+}
+function renderAdmin(s){
+ $('admin').hidden=false;document.body.classList.add('wish-admin-mode');
+ $('adminStatus').textContent=s.enabled?'Приём открыт':'Приём закрыт';$('adminCount').textContent=String(s.items.filter(x=>x.status==='ok').length);
+ $('adminCard').classList.toggle('is-closed',!s.enabled);$('adminToggle').dataset.action=s.enabled?'close':'open';$('adminToggle').setAttribute('aria-checked',String(s.enabled));
+ if(revision===s.revision){
+  const byId=new Map(adminItems.map(p=>[String(p.id),p]));for(const meta of $('queue').querySelectorAll('[data-item-id]')){const p=byId.get(meta.dataset.itemId);if(p)meta.textContent=adminSub(p);}return;
+ }
+ revision=s.revision;adminItems=s.items;drawAdminQueue();
+}
+$('adminSearch').oninput=()=>{adminPage=0;drawAdminQueue();};
+$('adminPrev').onclick=()=>{adminPage--;drawAdminQueue();};$('adminNext').onclick=()=>{adminPage++;drawAdminQueue();};
+$('adminDetailClose').onclick=closeAdminDetail;$('adminDetail').addEventListener('close',()=>$('adminDetailBody').replaceChildren());
+if(role==='admin')window.addEventListener('resize',drawAdminQueue);
 function renderGuest(s){$('guest').hidden=false;const joined=s.me&&s.me.status!=='no';$('join').hidden=!s.enabled||joined;$('guestStatus').textContent=joined?(s.me.status==='ok'?'Твой шар уже на ёлке!':'Поздравление отправлено'):!s.enabled?'Приём поздравлений пока закрыт':s.me?.status==='no'?'Попробуй отправить другой материал':'Добавь своё воспоминание на общую ёлку.';}
 async function refresh(){if(refreshing||(role==='guest'&&busy))return;refreshing=true;const observedMutation=guestMutation;clearTimeout(timer);try{const s=await req(api+(state.revision?'?revision='+encodeURIComponent(state.revision):''));if(role==='guest'&&observedMutation!==guestMutation)return;s.items??=state.items||[];state=s;if(role==='screen')renderScreen(s);else if(role==='admin')renderAdmin(s);else renderGuest(s);}catch(e){error(e)}finally{refreshing=false;if($('login').hidden)timer=setTimeout(refresh,role==='screen'?1000:role==='admin'?4000:8000);}}
 const cropApi=wishTreeCrop,cropCanvas=$('cropCanvas'),cropZoom=$('cropZoom'),cropCtx=cropCanvas.getContext('2d');
@@ -135,6 +177,6 @@ $('join').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;guestMu
  }
  const result=await req('/api/wish-tree/join',form);e.target.reset();selected=null;clearPreview();$('error').textContent='';state={...state,...result};renderGuest(state);
  }catch(e){error(e)}finally{busy=false;$('file').disabled=$('camera').disabled=false;$('submit').disabled=!!selected&&!selected.type.startsWith('video/')&&!crop;$('submit').textContent='Повесить шар';refresh();}};
-$('admin').onclick=async e=>{const action=e.target.dataset.action;if(!action||busy)return;if(action==='clear'&&!confirm('Удалить все поздравления без возможности восстановления?'))return;busy=true;e.target.disabled=true;try{await req(api,{action,id:Number(e.target.dataset.id)});$('error').textContent='';refresh();}catch(e){error(e)}finally{busy=false;e.target.disabled=false;}};
+$('admin').onclick=async e=>{const action=e.target.dataset.action;if(!action||busy)return;if(action==='clear'&&!confirm('Удалить все поздравления без возможности восстановления?'))return;if(action==='reject'&&!confirm('Удалить это поздравление с ёлки?'))return;busy=true;e.target.disabled=true;try{await req(api,{action,id:Number(e.target.dataset.id)});$('error').textContent='';refresh();}catch(e){error(e)}finally{busy=false;e.target.disabled=false;}};
 if(role==='screen'){$('screen').addEventListener('dblclick',()=>document.documentElement.requestFullscreen?.().catch(()=>{}));}
 refresh();

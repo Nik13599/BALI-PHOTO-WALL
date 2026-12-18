@@ -34,7 +34,7 @@ test('wish tree: open initially, consent, immediate publication, protected media
  const me=(await (await get('wish-tree/state')).json()).me;assert.deepEqual(me,payload.me);
  assert.equal((await get('screen/wish-tree/photo/'+me.id)).status,401);
  assert.equal((await admin('approve',me.id)).status,400);
- assert.equal((await screen()).items[0].name,'Гость BALI');
+ assert.equal((await screen()).items[0].name,'Гость BALI');const adminItems=(await (await get('admin/wish-tree','admin')).json()).items;assert.equal(adminItems.length,1);assert.ok(Number.isInteger(adminItems[0].created_ms)&&adminItems[0].created_ms<=Date.now());
  assert.equal((await get('screen/wish-tree/photo/'+me.id,'screen')).headers.get('content-type'),'image/webp');
  assert.equal((await admin('focus',me.id)).status,200);
  assert.equal((await screen()).focus.id,me.id);
@@ -53,7 +53,7 @@ test('auto-publication upgrades an existing pending queue once without resurrect
   const attach=()=>attachWishTree({app:express(),db,adminAuth:(_,__,n)=>n(),screenAuth:(_,__,n)=>n(),requireAction:(_,__,n)=>n(),asyncRoute:f=>f,guestIdentity:()=> 'a',ROOT:process.cwd(),PUBLIC_URL:'https://example.test'});
   attach();
   assert.equal(db.prepare('SELECT enabled FROM wish_config').get().enabled,1);
-  assert.deepEqual(db.prepare('SELECT status FROM wish_items ORDER BY id').all().map(r=>r.status),['ok','no']);
+  assert.deepEqual(db.prepare('SELECT status FROM wish_items ORDER BY id').all().map(r=>r.status),['ok','no']);assert.deepEqual(db.prepare('SELECT created_ms FROM wish_items ORDER BY id').all().map(r=>r.created_ms),[null,null]);
   db.prepare('UPDATE wish_config SET enabled=0 WHERE id=1').run();
   attach();
   assert.equal(db.prepare('SELECT enabled FROM wish_config').get().enabled,0);

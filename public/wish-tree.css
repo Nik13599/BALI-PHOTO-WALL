@@ -75,3 +75,68 @@
 #cropReset{width:auto;margin:8px 0 0;padding:7px 18px;font-size:13px;background:transparent;color:#e8c580;border:1px solid #e8c58060}
 #wishForegroundSnow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 #stage footer#qrCta{z-index:4}
+
+/* Approved photo sphere: continuous portrait on the curved glass surface,
+   with a gold metal cap and readable engraved plaque on the sphere itself. */
+#ornaments .rotating-ball{border:none;overflow:visible;background:#29150a;box-shadow:0 .25cqw .6cqw #000a,inset 0 0 .45cqw #3e2015}
+#ornaments .rotating-ball img,#ornaments .rotating-ball video{inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;border:0;box-shadow:none}
+#ornaments .rotating-ball:after{inset:0;border:none;background:radial-gradient(ellipse at 29% 21%,#fff5,transparent 23%),radial-gradient(circle at 44% 34%,transparent 51%,#26140980 91%,#ffe4b69c 99%);box-shadow:inset 0 0 .18cqw #ffecc4b0,inset 0 -.16cqw .35cqw #291509a0;pointer-events:none}
+#ornaments .rotating-ball:has(img[data-spherical]:not([hidden])):after{background:none}
+#ornaments .rotating-ball:before{z-index:4;left:39%;top:-11%;width:22%;height:14%;border-radius:25% 25% 17% 17%;border:.12cqw solid #a47736;background:repeating-linear-gradient(90deg,transparent 0 12%,#5f391e66 13% 17%),linear-gradient(90deg,#52351a,#f7dda4 22%,#a9752b 40%,#ffe8b1 56%,#9c6722 77%,#583919);box-shadow:0 -.48cqw 0 -.27cqw #eac788,0 .16cqw .2cqw #140b06aa}
+#ornaments .rotating-ball .guest-name{z-index:6;left:50%;top:auto;bottom:7%;width:80%;max-width:80%;min-width:0;padding:.12em .25em .17em;border:.09cqw solid #d7ad66;border-radius:32%/45%;background:linear-gradient(176deg,#483429 0%,#20140f 29%,#100c09 68%,#3b2616 100%);box-shadow:inset 0 .08cqw .08cqw #ffe3a24d,inset 0 -.08cqw .1cqw #000,0 .12cqw .18cqw #0008;color:#ffe9b5;font-family:Georgia,serif;font-weight:700;letter-spacing:-.02em;line-height:1.04;text-shadow:0 1px 0 #000,0 -1px 0 #7f5a2a;white-space:normal;overflow:visible}
+#ornaments .rotating-ball .guest-name span{line-height:1.04}
+#ornaments .rotating-ball .playmark{z-index:7;right:13%;bottom:27%}
+
+/* Compact admin, no document scrolling: all controls remain on screen,
+   and the recent uploads are paginated according to available screen height. */
+body.wish-admin-mode{height:100vh;height:100dvh;overflow:hidden;background:#0a100d;color:#f4f1e8}
+.wish-admin-mode #interface{width:min(100%,420px);height:100vh;height:100dvh;padding:0;position:relative;margin:0 auto}
+.wish-admin-mode #interface>.brand{display:none}
+.wish-admin-mode #error:empty{display:none}
+.wish-admin-mode #error{position:absolute;z-index:10;bottom:10px;left:8px;right:8px;margin:0;padding:9px 12px;border-radius:9px;background:#401e1e;color:#ffe0dc;font-size:12px;box-shadow:0 3px 14px #000b}
+.wish-admin{height:100%;min-height:0;display:flex;flex-direction:column;gap:11px;padding:17px 15px 13px;background:#0a100d;overflow:hidden}
+.wish-admin-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wish-admin-top img{width:88px;height:auto;display:block;margin-bottom:8px}
+.wish-admin-top h1{font:650 22px/1.05 system-ui,sans-serif;margin:0;letter-spacing:-.045em}
+.wish-admin-back{border:1px solid #29382f;border-radius:10px;padding:8px 10px;color:#b9c9bf;text-decoration:none;font-size:12px;white-space:nowrap}
+.wish-admin-status{border:1px solid #344d3e;border-radius:15px;background:linear-gradient(120deg,#16291d,#101b15);padding:11px 12px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-shrink:0}
+.wish-admin-state{font-size:12px;color:#b3c5b9;display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.wish-admin-state i{width:7px;height:7px;border-radius:50%;display:inline-block;background:#79df9c;box-shadow:0 0 9px #79df9c80}
+.wish-admin-status strong{font-size:26px;line-height:1;font-weight:650;letter-spacing:-.04em}
+.wish-admin-status small{margin:0 0 0 7px;color:#aabbb0;font-size:11px;display:inline}
+.wish-admin .wish-admin-switch{width:40px;height:23px;border:0;border-radius:16px;background:#67b67d;padding:3px;display:flex;justify-content:flex-end;align-items:center;margin:0;box-shadow:inset 0 1px 3px #0005}
+.wish-admin-switch:after{content:'';background:#f4fff4;width:17px;height:17px;border-radius:50%;box-shadow:0 1px 3px #0004}
+.wish-admin-status.is-closed .wish-admin-switch{background:#3d4841;justify-content:flex-start}
+.wish-admin-status.is-closed .wish-admin-state i{background:#c9a15a}
+.wish-admin-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;flex-shrink:0}
+.wish-admin-quick button,.wish-admin-quick a{display:block;text-align:center;text-decoration:none;margin:0;background:#131d17;color:#e8c580;font-size:11px;font-weight:650;border:1px solid #2b3a31;border-radius:10px;padding:9px 3px;line-height:1.2}
+.wish-admin-quick button{color:#f3a5a0}
+.wish-admin-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-shrink:0}
+.wish-admin-heading h2{font:650 16px/1.2 system-ui,sans-serif;letter-spacing:-.025em;margin:0}
+.wish-admin-heading>span{font-size:10px;color:#99b2a1}
+#adminSearch{width:100%;padding:9px 11px;margin:0;border:1px solid #2a382e;color:#eef6ee;font-size:12px;border-radius:9px;background:#111b15;flex-shrink:0}
+.wish-admin #queue{min-height:0;flex:1;display:grid;gap:5px;overflow:hidden}
+.wish-admin-row{border:1px solid #26342b;border-radius:10px;padding:5px 7px;display:flex;align-items:center;gap:9px;background:#101913;min-height:0;flex-wrap:nowrap}
+.wish-admin .wish-admin-thumb{width:37px;height:37px;aspect-ratio:1;border-radius:50%;border:1px solid #675538;padding:0;background:#231b0c;color:#e8c580;position:relative;overflow:hidden;flex-shrink:0;margin:0}
+.wish-admin-thumb img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.wish-admin-thumb i{position:absolute;bottom:1px;right:2px;font-style:normal;font-size:10px;text-shadow:0 0 3px #000}
+.wish-admin-row-data{min-width:0;flex:1}
+.wish-admin-row .wish-admin-name{border:0;margin:0;padding:0;width:100%;background:none;color:#edf0e9;text-align:left;display:block;font:650 12px/1.2 system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wish-admin-row-data small{display:block;margin:3px 0 0;color:#8da796;font-size:10px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wish-admin .wish-admin-remove{width:34px;height:32px;background:#542b282e;color:#f1aba4;border:1px solid #6c3b37;border-radius:8px;padding:0;margin:0;font-size:19px;line-height:1;flex-shrink:0}
+.wish-admin-remove:hover{background:#723a33}
+.wish-admin-empty{text-align:center;color:#8da796;font-size:12px}
+.wish-admin-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#a7b9ac;font-size:11px;flex-shrink:0}
+.wish-admin-pager button{width:34px;height:30px;background:#141e17;color:#e8c580;border:1px solid #29382d;border-radius:9px;padding:0;margin:0;font-size:18px;line-height:1}
+.wish-admin-foot{text-align:center;color:#8ba090;font-size:10px;line-height:1.15;margin:0;flex-shrink:0}
+#adminDetail{background:#101a14;color:#f8ecd4;border:1px solid #594d30;border-radius:17px;padding:20px;max-width:min(90vw,340px);box-shadow:0 20px 70px #000a}
+#adminDetail::backdrop{background:#000b}
+#adminDetail img,#adminDetail video{width:min(220px,70vw);aspect-ratio:1;border-radius:50%;object-fit:cover;display:block;margin:0 auto 10px}
+#adminDetail video{border-radius:14px}
+#adminDetail button{width:auto;padding:8px 18px;font-size:12px;display:block;margin:10px auto 0}
+#adminDetail h3{margin:0;text-align:center;overflow-wrap:anywhere}
+#adminDetail p,#adminDetail small{text-align:center;color:#c5d0c7;font-size:13px;overflow-wrap:anywhere}
+@media(max-width:450px){.wish-admin{padding:13px 12px calc(10px + env(safe-area-inset-bottom,0px));gap:8px}.wish-admin-top h1{font-size:21px}}
+@media(max-height:650px){.wish-admin{gap:5px}.wish-admin-top img{margin-bottom:3px;width:62px}.wish-admin-top h1{font-size:17px}.wish-admin-status{padding:7px 10px}.wish-admin-status strong{font-size:21px}.wish-admin-quick button,.wish-admin-quick a{padding:6px 3px}.wish-admin .wish-admin-thumb{width:28px;height:28px}.wish-admin-row{padding:3px 6px}.wish-admin .wish-admin-remove{height:26px;width:29px}.wish-admin-foot{display:none}.wish-admin-heading h2{font-size:14px}#adminSearch{padding:6px}.wish-admin-pager button{height:24px}}
+
+#adminDetail:not([open]){display:none}
