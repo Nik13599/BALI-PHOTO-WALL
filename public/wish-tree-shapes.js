@@ -39,59 +39,98 @@
   }
   return out;
  }
- function paintLogo(ctx,x,y,width,color){
-  ctx.save();ctx.translate(x,y);ctx.scale(width/921,width/921);ctx.translate(-1017.5,-81);
-  ctx.beginPath();for(const poly of logo){poly.forEach(([a,b],i)=>i?ctx.lineTo(a,b):ctx.moveTo(a,b));ctx.closePath();}
-  ctx.fillStyle=color;ctx.fill('evenodd');ctx.restore();
- }
+ const colors=['gold','silver','burgundy'];
  function decorations(){
   let seed=8122026;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),H=290/190*100,T=2*Math.PI;
   const result=[];
   for(let i=0;i<12000&&result.length<210;i++){
    const t=.045+.91*Math.pow(rand(),.67),a=rand()*T,r=(2.8+32*t)*(.32+.68*rand());
-   const d=(2.65+3.9*Math.pow(rand(),1.7))*(.72+.28*t),v=rand();
-   const q={x:r*Math.cos(a),y:H*(.155+.65*t),z:r*Math.sin(a),d,kind:v<.42?'gold':v<.72?'silver':'burgundy',sprite:Math.floor(rand()*3),phase:rand()*T};
+   const d=(2.65+3.9*Math.pow(rand(),1.7))*(.72+.28*t);rand();
+   const q={x:r*Math.cos(a),y:H*(.155+.65*t),z:r*Math.sin(a),d,kind:'',sprite:Math.floor(rand()*3),phase:rand()*T};
    if(result.every(p=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)>(p.d+q.d)*.61))result.push(q);
   }
+  // One of each color in every three consecutive height-sorted positions.
+  // Randomized assignment retains the organic distribution without color bias.
+  const sorted=[...result].sort((a,b)=>a.y-b.y);
+  for(let i=0;i<sorted.length;i+=3){
+   const palette=[...colors];
+   for(let j=2;j>0;j--){const k=Math.floor(rand()*(j+1));[palette[j],palette[k]]=[palette[k],palette[j]];}
+   for(let j=0;j<3&&i+j<sorted.length;j++)sorted[i+j].kind=palette[j];
+  }
   return result;
+ }
+ function visibleDecorations(decor,guests){
+  const groups=colors.map(kind=>decor.filter(p=>p.kind===kind&&!guests.some(g=>Math.hypot(g.x-p.x,g.y-p.y,g.z-p.z)<(g.d+p.d)*.56)));
+  const count=Math.min(...groups.map(a=>a.length));
+  // Hide only the extra ornaments needed to keep all three colors balanced.
+  // Prefer retaining the more outward-facing spheres.
+  return new Set(groups.flatMap(a=>[...a].sort((p,q)=>Math.hypot(q.x,q.z)-Math.hypot(p.x,p.z)).slice(0,count)));
  }
  function ornamentSprite(kind,variant){
   const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');
   const img=ctx.createImageData(256,256),data=img.data,R=98,cx=128,cy=143;
-  const tint=kind==='gold'?[1,.61,.18]:kind==='silver'?[.86,.94,1]:[.44,.038,.085];
-  const clamp=x=>Math.max(0,Math.min(1,x)),sig=x=>Math.max(0,Math.min(1,x));
-  function rect(x,y,z,ax,ay,az,w,h){
+  // Linear-light material colors: warm champagne, neutral polished silver,
+  // and a wine-colored lacquer with predominantly neutral surface reflections.
+  const tint=kind==='gold'?[.83,.56,.27]:kind==='silver'?[.76,.79,.83]:[.255,.012,.034];
+  const clamp=x=>Math.max(0,Math.min(1,x)),sat=clamp;
+  const smooth=(lo,hi,x)=>{const a=sat((x-lo)/(hi-lo));return a*a*(3-2*a);};
+  const panels=[[-.68,-.46,.86,.27,.68,2.1], [.82,-.26,.40,.13,.61,1.35], [.35,.58,-.64,.52,.16,.72],[-.65,.42,-.50,.24,.35,.36]].map(([ax,ay,az,w,h,power])=>{
    const l=Math.hypot(ax,ay,az);ax/=l;ay/=l;az/=l;
-   const n=x*ax+y*ay+z*az;if(n<=.01)return 0;
-   const ulen=Math.hypot(ax,az),ux=az/ulen,uz=-ax/ulen,vx=ay*uz,vy=az*ux-ax*uz,vz=-ay*ux;
-   return sig((w+.045-Math.abs((x*ux+z*uz)/n))/.045)*sig((h+.055-Math.abs((x*vx+y*vy+z*vz)/n))/.055);
+   const ul=Math.hypot(ax,az),ux=az/ul,uz=-ax/ul;
+   return {ax,ay,az,ux,uz,vx:ay*uz,vy:az*ux-ax*uz,vz:-ay*ux,w,h,power};
+  });
+  function lightAt(x,y,z,rough){
+   let value=.085+.12*Math.max(0,-y)+.18*Math.pow(Math.max(0,-y),3);
+   for(const p of panels){
+    const n=x*p.ax+y*p.ay+z*p.az;if(n<=.01)continue;
+    const u=Math.abs((x*p.ux+z*p.uz)/n),v=Math.abs((x*p.vx+y*p.vy+z*p.vz)/n);
+    value+=p.power*(1-smooth(p.w-rough*.3,p.w+rough,u))*(1-smooth(p.h-rough*.3,p.h+rough,v));
+   }
+   return value;
   }
   for(let y=0;y<256;y++)for(let x=0;x<256;x++){
-   let nx=(x+.5-cx)/R,ny=(y+.5-cy)/R,rr=nx*nx+ny*ny;if(rr>1)continue;
-   let nz=Math.sqrt(1-rr),lon=Math.atan2(nx,nz),lat=Math.asin(ny),ridge=Math.cos(lon*17+lat*3),tile=Math.cos(lon*15)*Math.cos(lat*15);
-   const shift=variant===1?.06*ridge:variant===2?.045*tile:0;
-   const nn=Math.hypot(nx+shift,ny,nz);nx=(nx+shift)/nn;ny/=nn;nz/=nn;
+   const sx=(x+.5-cx)/R,sy=(y+.5-cy)/R,rr=sx*sx+sy*sy;if(rr>1)continue;
+   let nx=sx,ny=sy,nz=Math.sqrt(1-rr);
+   const lon=Math.atan2(nx,nz),lat=Math.asin(ny),ridge=Math.sin(lon*20)*Math.cos(lat);
+   // Smooth silhouette on every finish. Only the subtle ribbing alters normals.
+   if(variant===2){nx+=.032*ridge;const m=Math.hypot(nx,ny,nz);nx/=m;ny/=m;nz/=m;}
    const rx=2*nx*nz,ry=2*ny*nz,rz=2*nz*nz-1;
-   let light=.065+.19*Math.max(0,-ry)+2.4*rect(rx,ry,rz,-.7,-.5,.9,.20,.63)+1.4*rect(rx,ry,rz,.9,-.24,.42,.12,.65)+1.1*rect(rx,ry,rz,.35,.72,-.5,.55,.13);
-   const spec=Math.pow(Math.max(0,(rx*-.42+ry*-.57+rz*.70)),75)*3.1;
-   const rim=Math.pow(1-nz,3),engrave=variant===1?.84+.16*Math.abs(ridge):variant===2?.80+.20*Math.abs(tile):1;
+   const rough=variant===1?.26:variant===2?.095:.055;
+   const reflected=lightAt(rx,ry,rz,rough);
+   const direct=Math.max(0,-nx*.38-ny*.56+nz*.73);
+   const highlight=Math.pow(Math.max(0,-rx*.43-ry*.55+rz*.715),variant===1?22:95)*(variant===1?.40:1.55);
+   const fres=.04+.96*Math.pow(1-Math.max(0,nz),5);
+   const rib=variant===2?.94+.06*Math.cos(lon*20):1;
    const j=(y*256+x)*4;
    for(let k=0;k<3;k++){
-    const metal=kind==='burgundy'?.24:0.065;
-    const value=(light*tint[k]+spec*(.82+.18*tint[k])+rim*.21*tint[k]+metal*(spec+light*.32))*engrave;
-    data[j+k]=Math.round(255*Math.pow(clamp(value/(1+value)),.4545));
+    let value;
+    if(kind==='burgundy'){
+     // Colored lacquer body, neutral white glints and a subtle edge reflection.
+     value=tint[k]*(.32+.76*direct+.22*reflected)+(.10+.58*fres)*reflected+highlight*.65;
+    }else if(variant===1){
+     value=tint[k]*(.24+.52*direct+.40*reflected)+highlight*.35;
+    }else{
+     value=tint[k]*(.075+reflected*.79+highlight)+highlight*.08;
+    }
+    value*=rib;
+    // Gentle highlight roll-off, then sRGB output.
+    const mapped=clamp(value/(.85+value));
+    data[j+k]=Math.round(255*(mapped<=.0031308?12.92*mapped:1.055*Math.pow(mapped,1/2.4)-.055));
    }
    data[j+3]=Math.round(255*clamp((1-Math.sqrt(rr))*R));
   }
   ctx.putImageData(img,0,0);
-  // Contrasting foil print uses the actual vector contours, not text.
-  paintLogo(ctx,cx,cy+6,137,kind==='burgundy'?'#ffebc5':kind==='silver'?'#202934':'#34200b');
-  const cap=ctx.createLinearGradient(103,0,153,0),metal=kind==='silver'?['#404a55','#f2f7ff','#8594a2','#414b57']:['#634017','#fff2b1','#ba792d','#573413'];
-  [0,.35,.7,1].forEach((v,j)=>cap.addColorStop(v,metal[j]));
-  ctx.fillStyle=cap;ctx.fillRect(103,30,50,24);ctx.strokeStyle=metal[1];ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(128,18,14,12,0,0,2*Math.PI);ctx.stroke();
-  ctx.strokeStyle='#fff7';ctx.lineWidth=1.5;for(let j=109;j<150;j+=7){ctx.beginPath();ctx.moveTo(j,31);ctx.lineTo(j,52);ctx.stroke();}
+  // A small realistic metal crown and wire loop, without branding or lettering.
+  const metal=kind==='silver'?['#424950','#ecf0f3','#9ba4ad','#41464c']:['#634824','#f6dfad','#b59555','#5c4322'];
+  const cap=ctx.createLinearGradient(107,0,149,0);[0,.34,.72,1].forEach((v,j)=>cap.addColorStop(v,metal[j]));
+  ctx.save();ctx.shadowColor='#0006';ctx.shadowBlur=2;ctx.fillStyle=cap;ctx.beginPath();ctx.roundRect(107,31,42,21,3);ctx.fill();ctx.restore();
+  ctx.fillStyle=metal[1];ctx.beginPath();ctx.ellipse(128,31,21,4,0,0,2*Math.PI);ctx.fill();
+  ctx.strokeStyle=metal[3];ctx.lineWidth=1.1;
+  for(let j=111;j<149;j+=6){ctx.beginPath();ctx.moveTo(j,34);ctx.lineTo(j,49);ctx.stroke();}
+  ctx.strokeStyle=metal[3];ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(128,20,11,12,0,0,2*Math.PI);ctx.stroke();
+  ctx.strokeStyle=metal[1];ctx.lineWidth=1.8;ctx.beginPath();ctx.ellipse(127,19,10.5,11.5,0,Math.PI*.78,Math.PI*1.95);ctx.stroke();
   return c.toDataURL('image/png');
  }
- root.wishTreePaintLogo=paintLogo;root.wishTreeDecorations=decorations;root.wishTreeOrnamentSprite=ornamentSprite;
+ root.wishTreeDecorations=decorations;root.wishTreeVisibleDecorations=visibleDecorations;root.wishTreeOrnamentSprite=ornamentSprite;
  root.wishTreeStarMesh=starMesh;root.wishTreeStarLoops=loops;root.wishTreeStarInside=inside;root.wishTreeStarThickness=thickness;
 })(typeof window==='undefined'?globalThis:window);

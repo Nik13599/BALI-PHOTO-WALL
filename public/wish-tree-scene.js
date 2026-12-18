@@ -117,5 +117,5 @@ window.createWishTreeScene=function(canvas,ornaments,slots){
  // LED display rotates in a single direction; pointer gestures cannot reverse it.
  window.addEventListener('resize',resize);
  resize();frame=requestAnimationFrame(render);
- return {resize,update(list){items=list.map((ball,i)=>({ball,slot:slots[i]}));for(const {ball,slot} of items){ball.style.left='0';ball.style.top='0';ball.style.width=slot.d+'%';ball.style.opacity='1';ball.style.visibility='visible';}for(const {el,slot} of decorNodes)el.hidden=items.some(({slot:s})=>Math.hypot(s.x-slot.x,s.y-slot.y,s.z-slot.z)<(s.d+slot.d)*.56);fitBalls();},pause(v){stopped=v;},destroy(){cancelAnimationFrame(frame);window.removeEventListener('resize',resize);gpu?.destroy();gpuCanvas.remove();for(const {el} of decorNodes)el.remove();}};
+ return {resize,update(list){items=list.map((ball,i)=>({ball,slot:slots[i]}));for(const {ball,slot} of items){ball.style.left='0';ball.style.top='0';ball.style.width=slot.d+'%';ball.style.opacity='1';ball.style.visibility='visible';}const visible=wishTreeVisibleDecorations(decorations,items.map(({slot})=>slot));for(const {el,slot} of decorNodes)el.hidden=!visible.has(slot);fitBalls();},pause(v){stopped=v;},destroy(){cancelAnimationFrame(frame);window.removeEventListener('resize',resize);gpu?.destroy();gpuCanvas.remove();for(const {el} of decorNodes)el.remove();}};
 };
