@@ -2,6 +2,7 @@
  const TAU=Math.PI*2,H=290/190*100,ORBIT_MS=45000;
  // A complete, one-way revolution around a stationary tree; never ping-pong.
  function orbitAngle(elapsed){return .2+TAU*((Math.max(0,elapsed)%ORBIT_MS)/ORBIT_MS);}
+ function starAngle(elapsed){return orbitAngle(elapsed*2);}
  function depthOrder(z){return 10000+Math.round(z*100);}
  function point(t,a,hero=false){
   const R=5+32*t,d=8.6;
@@ -37,7 +38,7 @@
   const parts=typeof Intl!=='undefined'&&Intl.Segmenter?Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(name),s=>s.segment):Array.from(name);
   const needed=(line,size)=>measure(line,size);
   const padding=Math.max(2,width*.003);
-  const available=d=>Math.max(1,width*d*.0078-padding);
+  const available=d=>Math.max(1,width*d*.0105-padding);
   const maxD=slot.maxD??slot.d;
   let lines=[name],lineWidth=needed(name,font);
   // Keep a single diameter; split long names before reducing their font.
@@ -53,8 +54,8 @@
   }
   const d=slot.d;
   const maxFontWidth=font*Math.min(1,available(d)/Math.max(1,lineWidth));
-  const maxFontHeight=Math.max(.5,(width*d*.0026-padding)/(1.14*lines.length));
+  const maxFontHeight=Math.max(.5,(width*d*.0030-padding)/(1.14*lines.length));
   return {d,lines,font:Math.max(.5,Math.min(font,maxFontWidth,maxFontHeight))};
  }
- root.wishTreeOrbitAngle=orbitAngle;root.wishTreeDepthOrder=depthOrder;root.wishTreeOrbitMs=ORBIT_MS;root.wishTreeSlots=slots;root.wishTreeProject=project;root.wishTreeClearance=clearance;root.wishTreeFitName=fitName;
+ root.wishTreeOrbitAngle=orbitAngle;root.wishTreeStarAngle=starAngle;root.wishTreeDepthOrder=depthOrder;root.wishTreeOrbitMs=ORBIT_MS;root.wishTreeSlots=slots;root.wishTreeProject=project;root.wishTreeClearance=clearance;root.wishTreeFitName=fitName;
 })(typeof window==='undefined'?globalThis:window);

@@ -65,11 +65,67 @@ function renderAdmin(s){
 }
 function renderGuest(s){$('guest').hidden=false;const joined=s.me&&s.me.status!=='no';$('join').hidden=!s.enabled||joined;$('guestStatus').textContent=joined?(s.me.status==='ok'?'Твой шар уже на ёлке!':'Поздравление отправлено'):!s.enabled?'Приём поздравлений пока закрыт':s.me?.status==='no'?'Попробуй отправить другой материал':'Добавь своё воспоминание на общую ёлку.';}
 async function refresh(){if(refreshing||(role==='guest'&&busy))return;refreshing=true;const observedMutation=guestMutation;clearTimeout(timer);try{const s=await req(api+(state.revision?'?revision='+encodeURIComponent(state.revision):''));if(role==='guest'&&observedMutation!==guestMutation)return;s.items??=state.items||[];state=s;if(role==='screen')renderScreen(s);else if(role==='admin')renderAdmin(s);else renderGuest(s);}catch(e){error(e)}finally{refreshing=false;if($('login').hidden)timer=setTimeout(refresh,role==='screen'?1000:role==='admin'?4000:8000);}}
-function clearPreview(){const v=$('video');v.pause();v.removeAttribute('src');v.load();v.hidden=true;$('photo').removeAttribute('src');$('photo').hidden=true;if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';}
-function choose(input,other){clearPreview();other.value='';selected=input.files[0]||null;if(!selected)return;previewURL=URL.createObjectURL(selected);const el=selected.type.startsWith('video/')?$('video'):$('photo');el.src=previewURL;el.hidden=false;}
+const cropApi=wishTreeCrop,cropCanvas=$('cropCanvas'),cropZoom=$('cropZoom'),cropCtx=cropCanvas.getContext('2d');
+const cropCenter={x:.5,y:.5},pointers=new Map();
+let crop=null;
+function paintCrop(){
+ if(!crop)return;
+ cropApi.draw(cropCtx,$('photo'),crop,cropCanvas.width);
+ cropZoom.value=String(crop.zoom);$('cropMinus').disabled=crop.zoom<=1+1e-6;$('cropPlus').disabled=crop.zoom>=cropApi.maxZoom-1e-6;
+}
+function adjustCrop(from,to,zoom){if(!crop||busy)return;crop=cropApi.transform(crop,from,to,zoom);paintCrop();}
+function resetCrop(){if(!crop||busy)return;crop=cropApi.start(crop.w,crop.h);paintCrop();}
+function pos(e){const r=cropCanvas.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};}
+const midpoint=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2}),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+cropCanvas.addEventListener('pointerdown',e=>{
+ if(!crop||busy||pointers.size>=2||(e.pointerType==='mouse'&&e.button!==0))return;
+ e.preventDefault();pointers.set(e.pointerId,pos(e));cropCanvas.setPointerCapture?.(e.pointerId);
+});
+cropCanvas.addEventListener('pointermove',e=>{
+ if(!crop||busy||!pointers.has(e.pointerId))return;
+ e.preventDefault();const before=[...pointers.values()];pointers.set(e.pointerId,pos(e));const after=[...pointers.values()];
+ if(before.length===1)adjustCrop(before[0],after[0],crop.zoom);
+ else{const old=distance(...before);if(old>1e-4)adjustCrop(midpoint(...before),midpoint(...after),crop.zoom*distance(...after)/old);}
+});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])cropCanvas.addEventListener(event,e=>pointers.delete(e.pointerId));
+cropCanvas.addEventListener('wheel',e=>{if(!crop||busy)return;e.preventDefault();const p=pos(e);adjustCrop(p,p,crop.zoom*Math.exp(-e.deltaY*.002));},{passive:false});
+cropCanvas.addEventListener('keydown',e=>{
+ if(!crop||busy)return;
+ const step=.06,delta={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[e.key];
+ if(delta){e.preventDefault();adjustCrop(cropCenter,{x:.5+delta[0],y:.5+delta[1]},crop.zoom);}
+ else if(['+','=','-','_'].includes(e.key)){e.preventDefault();adjustCrop(cropCenter,cropCenter,crop.zoom*(e.key==='-'||e.key==='_'?1/1.2:1.2));}
+});
+cropZoom.oninput=()=>adjustCrop(cropCenter,cropCenter,Number(cropZoom.value));
+$('cropMinus').onclick=()=>adjustCrop(cropCenter,cropCenter,crop.zoom/1.2);
+$('cropPlus').onclick=()=>adjustCrop(cropCenter,cropCenter,crop.zoom*1.2);
+$('cropReset').onclick=resetCrop;
+function clearPreview(){
+ const v=$('video');v.pause();v.removeAttribute('src');v.load();v.hidden=true;
+ const photo=$('photo');photo.onload=null;photo.onerror=null;photo.removeAttribute('src');photo.hidden=true;
+ crop=null;pointers.clear();$('cropEditor').hidden=true;
+ if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';
+}
+function choose(input,other){
+ if(busy)return;
+ clearPreview();other.value='';selected=input.files[0]||null;$('error').textContent='';$('submit').disabled=false;
+ if(!selected)return;
+ const file=selected;previewURL=URL.createObjectURL(file);
+ if(file.type.startsWith('video/')){const v=$('video');v.src=previewURL;v.hidden=false;return;}
+ const photo=$('photo');$('submit').disabled=true;
+ photo.onload=()=>{if(selected!==file)return;try{crop=cropApi.start(photo.naturalWidth,photo.naturalHeight);$('cropEditor').hidden=false;paintCrop();$('submit').disabled=false;}catch(e){error(e);}};
+ photo.onerror=()=>{if(selected!==file)return;error(Error('Не удалось открыть фото. Выбери JPEG, PNG или WebP.'));};
+ photo.src=previewURL;
+}
 $('file').onchange=()=>choose($('file'),$('camera'));$('camera').onchange=()=>choose($('camera'),$('file'));
-async function poster(el){if(el.tagName==='IMG'&&el.decode)await el.decode();const w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight;if(!w||!h)throw Error('Дождись предпросмотра');const n=Math.min(w,h),c=document.createElement('canvas');const size=Math.min(720,n);c.width=c.height=size;c.getContext('2d').drawImage(el,(w-n)/2,(h-n)/2,n,n,0,0,size,size);const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.86));if(!blob)throw Error('Не удалось обработать файл');return blob;}
-$('join').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;guestMutation++;$('submit').disabled=true;$('submit').textContent='Загружаем…';try{
+async function poster(el){
+ if(el.tagName==='IMG'&&el.decode)await el.decode();
+ const w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight;if(!w||!h)throw Error('Дождись предпросмотра');
+ const frame=el.tagName==='IMG'?(crop||cropApi.start(w,h)):cropApi.start(w,h);
+ const size=Math.max(1,Math.min(720,Math.round(cropApi.rect(frame).side))),c=document.createElement('canvas');
+ c.width=c.height=size;cropApi.draw(c.getContext('2d'),el,frame,size);
+ const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.86));if(!blob)throw Error('Не удалось обработать файл');return blob;
+}
+$('join').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;guestMutation++;$('file').disabled=$('camera').disabled=true;$('submit').disabled=true;$('submit').textContent='Загружаем…';try{
  const form=new FormData(e.target);
  if(selected){
   if(selected.type.startsWith('video/')){
@@ -78,7 +134,7 @@ $('join').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;guestMu
   }else form.set('poster',await poster($('photo')),'photo.jpg');
  }
  const result=await req('/api/wish-tree/join',form);e.target.reset();selected=null;clearPreview();$('error').textContent='';state={...state,...result};renderGuest(state);
- }catch(e){error(e)}finally{busy=false;$('submit').disabled=false;$('submit').textContent='Повесить шар';refresh();}};
+ }catch(e){error(e)}finally{busy=false;$('file').disabled=$('camera').disabled=false;$('submit').disabled=!!selected&&!selected.type.startsWith('video/')&&!crop;$('submit').textContent='Повесить шар';refresh();}};
 $('admin').onclick=async e=>{const action=e.target.dataset.action;if(!action||busy)return;if(action==='clear'&&!confirm('Удалить все поздравления без возможности восстановления?'))return;busy=true;e.target.disabled=true;try{await req(api,{action,id:Number(e.target.dataset.id)});$('error').textContent='';refresh();}catch(e){error(e)}finally{busy=false;e.target.disabled=false;}};
 if(role==='screen'){$('screen').addEventListener('dblclick',()=>document.documentElement.requestFullscreen?.().catch(()=>{}));}
 refresh();

@@ -20,7 +20,7 @@ test('long guest names remain complete without enlarging any sphere',()=>{
   const fit=globalThis.wishTreeFitName(slot,name,width,measure);
   assert.equal(fit.lines.join(''),name);
   assert.ok(fit.lines.length<=2&&fit.font>0&&fit.d>=slot.d-1e-9&&fit.d<=slot.maxD+1e-9);
-  for(const line of fit.lines)assert.ok(measure(line,fit.font)<=Math.max(1,width*fit.d*.0078-Math.max(2,width*.003))+1e-6);
+  for(const line of fit.lines)assert.ok(measure(line,fit.font)<=Math.max(1,width*fit.d*.0105-Math.max(2,width*.003))+1e-6);
  }
  assert.equal(globalThis.wishTreeFitName(upper,samples[1],760,measure).d,upper.d);
 });
@@ -69,4 +69,11 @@ test('renderer leaves decoration transforms untouched and keeps surviving guests
   callback(root.wishTreeOrbitMs);assert.deepEqual([a.style.transform,a.style.zIndex,b.style.transform,b.style.zIndex],start);
   scene.update([b]);assert.equal(b.style.transform,start[2]);assert.equal(b.style.zIndex,start[3]);scene.destroy();
  }finally{for(const [k,d] of before)if(d)Object.defineProperty(root,k,d);else delete root[k];}
+});
+
+test('star has exactly twice the guest angular speed',()=>{
+ const root=globalThis,t=root.wishTreeOrbitMs;
+ assert.equal(root.wishTreeStarAngle(0),root.wishTreeStarAngle(t/2));
+ assert.equal(root.wishTreeStarAngle(t/8),root.wishTreeOrbitAngle(t/4));
+ assert.notEqual(root.wishTreeStarAngle(t/4),root.wishTreeStarAngle(0));
 });

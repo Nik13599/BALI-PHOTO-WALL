@@ -92,11 +92,11 @@ window.createWishTreeGPU=function(canvas,particles){
  const uniform=(p,n)=>gl.getUniformLocation(p,n),su={angle:uniform(solids,'uAngle'),H:uniform(solids,'uH'),kind:uniform(solids,'uKind')},lu={angle:uniform(lights,'uAngle'),H:uniform(lights,'uH'),width:uniform(lights,'uWidth'),time:uniform(lights,'uTime')};
  return {
   get available(){return !lost;},
-  render(angle,time){
+  render(angle,time,starAngle=angle){
    if(lost||!canvas.width||!canvas.height)return;
    gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
    gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
-   gl.useProgram(solids);gl.uniform1f(su.angle,angle);gl.uniform1f(su.H,H);
+   gl.useProgram(solids);gl.uniform1f(su.angle,starAngle);gl.uniform1f(su.H,H);
    for(const group of groups){gl.bindVertexArray(group.vao);gl.uniform1i(su.kind,group.kind);gl.drawArraysInstanced(gl.TRIANGLES,0,group.count,group.instances);}
    gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.useProgram(lights);
    gl.uniform1f(lu.angle,angle);gl.uniform1f(lu.H,H);gl.uniform1f(lu.width,canvas.width);gl.uniform1f(lu.time,time%1000000);
